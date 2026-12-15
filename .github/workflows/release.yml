@@ -35,7 +35,7 @@ jobs:
         run: |
           DIST_TAG=latest
           case "$TAG" in *-*) DIST_TAG=next ;; esac
-          pnpm -r publish --access public --no-git-checks --tag "$DIST_TAG"
+          pnpm -r --loglevel info publish --access public --no-git-checks --tag "$DIST_TAG"
 
       - name: Get previous tag
         id: prev_tag

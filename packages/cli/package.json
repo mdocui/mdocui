@@ -1,6 +1,6 @@
 {
 	"name": "@mdocui/cli",
-	"version": "0.9.0-rc.0",
+	"version": "0.9.0",
 	"description": "CLI for mdocUI \u2014 scaffold, generate system prompts, preview",
 	"type": "module",
 	"bin": {

@@ -1,6 +1,6 @@
 {
 	"name": "@mdocui/langchain",
-	"version": "0.9.0-rc.0",
+	"version": "0.9.0",
 	"description": "Stream LangChain and LangGraph output into mdocUI renderers",
 	"type": "module",
 	"main": "./dist/index.cjs",
