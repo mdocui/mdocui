@@ -53,6 +53,13 @@
 		"url": "https://github.com/mdocui/mdocui",
 		"directory": "packages/react"
 	},
+	"keywords": [
+		"markdoc",
+		"llm",
+		"generative-ui",
+		"react",
+		"streaming"
+	],
 	"publishConfig": {
 		"access": "public"
 	}

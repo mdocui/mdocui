@@ -48,6 +48,15 @@
 		"url": "https://github.com/mdocui/mdocui",
 		"directory": "packages/ai-sdk"
 	},
+	"keywords": [
+		"ai-sdk",
+		"vercel",
+		"generative-ui",
+		"react",
+		"llm",
+		"streaming",
+		"markdoc"
+	],
 	"publishConfig": {
 		"access": "public"
 	}

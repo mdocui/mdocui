@@ -39,6 +39,13 @@
 		"url": "https://github.com/mdocui/mdocui",
 		"directory": "packages/cli"
 	},
+	"keywords": [
+		"markdoc",
+		"llm",
+		"generative-ui",
+		"cli",
+		"scaffold"
+	],
 	"publishConfig": {
 		"access": "public"
 	}

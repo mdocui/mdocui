@@ -55,7 +55,11 @@
 	},
 	"keywords": [
 		"langchain",
-		"langgraph"
+		"langgraph",
+		"generative-ui",
+		"llm",
+		"streaming",
+		"markdoc"
 	],
 	"dependencies": {
 		"@mdocui/core": "workspace:^"

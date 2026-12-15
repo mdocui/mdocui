@@ -54,7 +54,11 @@
 	},
 	"keywords": [
 		"ag-ui",
-		"agents"
+		"agents",
+		"generative-ui",
+		"llm",
+		"streaming",
+		"markdoc"
 	],
 	"dependencies": {
 		"@mdocui/core": "workspace:^"
