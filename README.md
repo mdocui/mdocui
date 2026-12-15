@@ -97,6 +97,7 @@ Markdoc's `{% %}` delimiters are unambiguous — they never appear in normal pro
 | [`@mdocui/react`](packages/react) | React renderer, 24 default components, `useRenderer` hook | Alpha |
 | [`@mdocui/ai-sdk`](packages/ai-sdk) | `<MdocMessage>` for Vercel AI SDK `useChat` messages | Alpha |
 | [`@mdocui/ag-ui`](packages/ag-ui) | Stream AG-UI agent runs into any mdocUI renderer | Alpha |
+| [`@mdocui/langchain`](packages/langchain) | Stream LangChain and LangGraph output into any mdocUI renderer | Alpha |
 | [`@mdocui/web-components`](packages/web-components) | `<mdoc-ui>` custom element — any framework, or none | Alpha |
 | [`@mdocui/cli`](packages/cli) | Scaffold, generate system prompts, preview | Alpha |
 
