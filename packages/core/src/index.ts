@@ -1,5 +1,6 @@
 // @mdocui/core — Streaming Markdoc parser for LLM generative UI
 
+export { buttonEvent } from './actions'
 export { parseAttributes } from './attributes'
 export type { PureArgs } from './components/content'
 export { badge, callout, codeBlock, divider, image, safeSrc } from './components/content'

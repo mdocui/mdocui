@@ -537,3 +537,65 @@ describe('open components while streaming', () => {
 		expect(el.querySelectorAll('[data-mdocui-card]')).toHaveLength(1)
 	})
 })
+
+describe('typed action events', () => {
+	const capture = (markup: string, act: (el: HTMLElement) => void) => {
+		const el = create()
+		el.markup = markup
+		const events: unknown[] = []
+		el.addEventListener(ACTION_EVENT, (e) => events.push((e as CustomEvent).detail))
+		act(el)
+		return events
+	}
+
+	it('send button emits send with its message', () => {
+		const events = capture('{% button action="send" label="Ask" message="Show Q4" /%}', (el) =>
+			el.querySelector('button')?.click(),
+		)
+		expect(events).toEqual([{ type: 'send', text: 'Show Q4' }])
+	})
+
+	it('send falls back to label', () => {
+		const events = capture('{% button action="send" label="Show more" /%}', (el) =>
+			el.querySelector('button')?.click(),
+		)
+		expect(events).toEqual([{ type: 'send', text: 'Show more' }])
+	})
+
+	it('button_click carries action, label and params', () => {
+		const events = capture('{% button action="export" label="Export" format="csv" /%}', (el) =>
+			el.querySelector('button')?.click(),
+		)
+		expect(events).toEqual([
+			{ type: 'button_click', action: 'export', label: 'Export', params: { format: 'csv' } },
+		])
+	})
+
+	it('select_change carries name and value', () => {
+		const events = capture('{% select name="r" label="R" options=["a","b"] /%}', (el) => {
+			const s = el.querySelector('select') as HTMLSelectElement
+			s.value = 'b'
+			s.dispatchEvent(new Event('change'))
+		})
+		expect(events).toEqual([{ type: 'select_change', action: 'change:r', name: 'r', value: 'b' }])
+	})
+
+	it('link_click carries action, label and href', () => {
+		const events = capture('{% link action="open_url" label="Docs" url="https://x.dev" /%}', (el) =>
+			(el.querySelector('a') as HTMLAnchorElement).click(),
+		)
+		expect(events).toEqual([
+			{ type: 'link_click', action: 'open_url', label: 'Docs', href: 'https://x.dev' },
+		])
+	})
+
+	it('form_submit carries formName and formState only', () => {
+		const events = capture(
+			'{% form name="f" action="save" %}{% input name="q" label="Q" /%}{% /form %}',
+			(el) => (el.querySelector('form') as HTMLFormElement).requestSubmit(),
+		)
+		expect(events).toEqual([
+			{ type: 'form_submit', action: 'save', formName: 'f', formState: { q: '' } },
+		])
+	})
+})

@@ -1,4 +1,4 @@
-import type { ActionEvent } from '@mdocui/core'
+import { type ActionEvent, buttonEvent } from '@mdocui/core'
 import { append } from './dom'
 
 export interface InteractiveArgs {
@@ -98,15 +98,7 @@ export function button({ props, className, isStreaming, emit }: InteractiveArgs)
 		if (el.disabled) return
 		// A submit button's click submits its form, which emits the event.
 		if (el.type === 'submit') return
-		const known = new Set(['action', 'label', 'disabled', 'variant'])
-		const rest = Object.fromEntries(Object.entries(props).filter(([k]) => !known.has(k)))
-		emit({
-			type: 'button_click',
-			action,
-			label,
-			tagName: 'button',
-			...(Object.keys(rest).length > 0 && { params: rest }),
-		})
+		emit(buttonEvent(props, action, label))
 		clicked = true
 		sync()
 	})
@@ -135,8 +127,7 @@ export function link({ props, className, isStreaming, emit }: InteractiveArgs): 
 			type: 'link_click',
 			action: props.action as string,
 			label: props.label as string,
-			tagName: 'link',
-			params: url ? { url } : undefined,
+			...(url && { href: url }),
 		})
 	})
 
@@ -249,8 +240,8 @@ export function toggle({ props, className, isStreaming, emit }: InteractiveArgs)
 		emit({
 			type: 'select_change',
 			action: `change:${name}`,
-			tagName: 'toggle',
-			params: { name, value: el.checked },
+			name,
+			value: el.checked,
 		})
 	})
 
@@ -284,8 +275,8 @@ export function checkbox({ props, className, isStreaming, emit }: InteractiveArg
 		emit({
 			type: 'select_change',
 			action: `change:${name}`,
-			tagName: 'checkbox',
-			params: { name, value: el.checked },
+			name,
+			value: el.checked,
 		})
 	})
 
@@ -343,8 +334,8 @@ export function select({ props, className, isStreaming, emit, uid }: Interactive
 		emit({
 			type: 'select_change',
 			action: `change:${name}`,
-			tagName: 'select',
-			params: { name, value: el.value },
+			name,
+			value: el.value,
 		})
 	})
 
@@ -384,7 +375,7 @@ export function form({ props, className, isStreaming, emit, slot }: InteractiveA
 			const values = data.getAll(key)
 			state[key] = values.length === 1 ? values[0] : values
 		}
-		emit({ type: 'form_submit', action, formName, formState: state, tagName: 'form' })
+		emit({ type: 'form_submit', action, formName, formState: state })
 
 		submitted = true
 		el.setAttribute('data-submitted', 'true')

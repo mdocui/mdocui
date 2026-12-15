@@ -31,15 +31,14 @@ export interface ComponentNode {
 
 export type ASTNode = ProseNode | ComponentNode
 
-export interface ActionEvent {
-	type: 'button_click' | 'form_submit' | 'select_change' | 'link_click'
-	action: string
-	label?: string
-	formName?: string
-	formState?: Record<string, unknown>
-	tagName: string
-	params?: Record<string, unknown>
-}
+/** What an interactive component reports. Narrow on `type` to read its fields. */
+export type ActionEvent =
+	| { type: 'button_click'; action: string; label: string; params?: Record<string, unknown> }
+	| { type: 'form_submit'; action: string; formName: string; formState: Record<string, unknown> }
+	| { type: 'select_change'; action: string; name: string; value: string | boolean }
+	| { type: 'link_click'; action: string; label: string; href?: string }
+	/** A button with action="send": post `text` as the user's next message. */
+	| { type: 'send'; text: string }
 
 export interface ComponentGroup {
 	name: string

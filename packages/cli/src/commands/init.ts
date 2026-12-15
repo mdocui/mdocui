@@ -62,7 +62,7 @@ import { registry } from '@/lib/mdoc-registry'
 interface MdocMessageProps {
   /** Called when the user clicks a button or submits a form */
   onAction?: ActionHandler
-  /** Called when a "continue" action fires — typically sends the label as a new user message */
+  /** Called when a send action fires, with the text to post as the user's next message */
   onSend?: (message: string) => void
   /** Custom prose renderer, e.g. for markdown-to-HTML */
   renderProse?: (content: string, key: string) => React.ReactNode
@@ -76,8 +76,8 @@ export function MdocMessage({ onAction, onSend, renderProse, classNames }: MdocM
 
   const handleAction: ActionHandler = useCallback(
     (event) => {
-      if (event.type === 'button_click' && event.action === 'continue' && onSend) {
-        onSend(event.label ?? event.action)
+      if (event.type === 'send' && onSend) {
+        onSend(event.text)
         return
       }
       onAction?.(event)

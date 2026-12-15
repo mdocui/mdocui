@@ -42,8 +42,8 @@ Revenue grew **12%** quarter-over-quarter.
 Review the pipeline before end of quarter.
 {% /callout %}
 
-{% button action="continue" label="Show by region" /%}
-{% button action="continue" label="Export as PDF" /%}
+{% button action="send" label="Show by region" /%}
+{% button action="send" label="Export as PDF" /%}
 ```
 
 ## Syntax: Markdown + Markdoc Tags
@@ -141,8 +141,8 @@ function Chat() {
       components={defaultComponents}
       isStreaming={isStreaming}
       onAction={(event) => {
-        if (event.action === 'continue') {
-          sendMessage(event.label)
+        if (event.type === 'send') {
+          sendMessage(event.text)
         }
       }}
       onError={(event) => {
@@ -159,15 +159,15 @@ Every interactive component fires through a single `onAction` callback:
 
 ```typescript
 onAction={(event) => {
-  switch (event.action) {
-    case 'continue':
-      // Send event.label as a new user message
+  switch (event.type) {
+    case 'send':
+      // Post event.text as the user's next message
       break
-    case 'submit:formName':
+    case 'form_submit':
       // event.formState has all field values
       break
-    case 'open_url':
-      // event.params.url has the URL
+    case 'link_click':
+      // event.href has the URL, when the link has one
       break
   }
 }}
@@ -230,9 +230,11 @@ Pass per-component classes via `classNames`:
 ### Bring your own components entirely
 
 ```tsx
+import { buttonEvent } from '@mdocui/core'
+
 const shadcnComponents = {
   button: ({ props, onAction }) => (
-    <Button onClick={() => onAction({ type: 'button_click', action: props.action, label: props.label, tagName: 'button' })}>
+    <Button onClick={() => onAction(buttonEvent(props, props.action, props.label))}>
       {props.label}
     </Button>
   ),

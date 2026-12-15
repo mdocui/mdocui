@@ -236,24 +236,19 @@ interface ComponentProps {
 Interactive components fire `ActionEvent` objects through the `onAction` callback:
 
 ```ts
-interface ActionEvent {
-  type: 'button_click' | 'form_submit' | 'select_change' | 'link_click'
-  action: string
-  label?: string
-  formName?: string
-  formState?: Record<string, unknown>
-  tagName: string
-  params?: Record<string, unknown>
-}
+type ActionEvent =
+  | { type: 'button_click'; action: string; label: string; params?: Record<string, unknown> }
+  | { type: 'form_submit'; action: string; formName: string; formState: Record<string, unknown> }
+  | { type: 'select_change'; action: string; name: string; value: string | boolean }
+  | { type: 'link_click'; action: string; label: string; href?: string }
+  | { type: 'send'; text: string }
 ```
 
 ```tsx
 function handleAction(event: ActionEvent) {
   switch (event.type) {
-    case 'button_click':
-      if (event.action === 'continue') {
-        // Send event.label as a new user message
-      }
+    case 'send':
+      // Post event.text as the user's next message
       break
     case 'form_submit':
       console.log(event.formName, event.formState)

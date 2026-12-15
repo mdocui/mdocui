@@ -255,7 +255,7 @@ describe('Interactive components', () => {
 		expect(handler).toHaveBeenCalledOnce()
 		const event: ActionEvent = handler.mock.calls[0][0]
 		expect(event.type).toBe('select_change')
-		expect(event.params?.value).toBe('Banana')
+		expect(event).toMatchObject({ value: 'Banana' })
 	})
 
 	it('renders checkbox', () => {
@@ -275,7 +275,7 @@ describe('Interactive components', () => {
 		expect(handler).toHaveBeenCalledOnce()
 		const event: ActionEvent = handler.mock.calls[0][0]
 		expect(event.type).toBe('select_change')
-		expect(event.params?.value).toBe(true)
+		expect(event).toMatchObject({ value: true })
 	})
 
 	it('handles form submission', () => {
@@ -456,8 +456,8 @@ describe('Content components', () => {
 		expect(handler).toHaveBeenCalledOnce()
 		const event: ActionEvent = handler.mock.calls[0][0]
 		expect(event.type).toBe('link_click')
-		expect(event.action).toBe('open_url')
-		expect(event.params?.url).toBe('https://example.com')
+		expect(event).toMatchObject({ action: 'open_url' })
+		expect(event).toMatchObject({ href: 'https://example.com' })
 	})
 
 	it('link does not fire during streaming', () => {
@@ -592,5 +592,64 @@ describe('Accessibility', () => {
 		fireEvent.submit(form)
 		const submitted = container.querySelector('[data-submitted]')
 		expect(submitted?.hasAttribute('inert')).toBe(true)
+	})
+})
+
+describe('typed action events', () => {
+	const click = (props: Record<string, unknown>) => {
+		const onAction = vi.fn()
+		renderNodes([componentNode('button', props)], onAction)
+		fireEvent.click(screen.getByRole('button'))
+		return onAction.mock.calls[0][0] as ActionEvent
+	}
+
+	it('send button emits send with its message', () => {
+		expect(click({ action: 'send', label: 'Ask', message: 'Show Q4 by region' })).toEqual({
+			type: 'send',
+			text: 'Show Q4 by region',
+		})
+	})
+
+	it('send falls back to label', () => {
+		expect(click({ action: 'send', label: 'Show more' })).toEqual({
+			type: 'send',
+			text: 'Show more',
+		})
+	})
+
+	it('button_click carries action, label and params', () => {
+		expect(click({ action: 'export', label: 'Export', format: 'csv' })).toEqual({
+			type: 'button_click',
+			action: 'export',
+			label: 'Export',
+			params: { format: 'csv' },
+		})
+	})
+
+	it('select_change carries name and value', () => {
+		const onAction = vi.fn()
+		renderNodes([componentNode('toggle', { name: 'dark', label: 'Dark' })], onAction)
+		fireEvent.click(screen.getByRole('switch'))
+		expect(onAction.mock.calls[0][0]).toEqual({
+			type: 'select_change',
+			action: 'change:dark',
+			name: 'dark',
+			value: true,
+		})
+	})
+
+	it('link_click carries action, label and href', () => {
+		const onAction = vi.fn()
+		renderNodes(
+			[componentNode('link', { action: 'open_url', label: 'Docs', url: 'https://x.dev' })],
+			onAction,
+		)
+		fireEvent.click(screen.getByText('Docs'))
+		expect(onAction.mock.calls[0][0]).toEqual({
+			type: 'link_click',
+			action: 'open_url',
+			label: 'Docs',
+			href: 'https://x.dev',
+		})
 	})
 })

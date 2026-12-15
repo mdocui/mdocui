@@ -339,18 +339,15 @@ interface ComponentDefinition {
 
 ### `ActionEvent`
 
-Fired by interactive components in the renderer layer.
+Fired by interactive components in the renderer layer. Narrow on `type` to read its fields. A button with `action="send"` fires `send`, with its `message` prop as `text` (or its label when there is none).
 
 ```ts
-interface ActionEvent {
-  type: 'button_click' | 'form_submit' | 'select_change' | 'link_click'
-  action: string
-  label?: string
-  formName?: string
-  formState?: Record<string, unknown>
-  tagName: string
-  params?: Record<string, unknown>
-}
+type ActionEvent =
+  | { type: 'button_click'; action: string; label: string; params?: Record<string, unknown> }
+  | { type: 'form_submit'; action: string; formName: string; formState: Record<string, unknown> }
+  | { type: 'select_change'; action: string; name: string; value: string | boolean }
+  | { type: 'link_click'; action: string; label: string; href?: string }
+  | { type: 'send'; text: string }
 ```
 
 ### `ParseMeta`

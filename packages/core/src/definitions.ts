@@ -84,8 +84,11 @@ export const button = defineComponent({
 	description: 'Clickable action button',
 	props: z
 		.object({
-			action: z.string().describe('Action identifier — "continue" sends label as new message'),
+			action: z
+				.string()
+				.describe('Action identifier — "send" posts message (or label) as the next user message'),
 			label: z.string().describe('Button text'),
+			message: z.string().optional().describe('Text to send when action is "send"'),
 			variant: ciEnum(['primary', 'secondary', 'outline', 'ghost'])
 				.optional()
 				.describe('Visual style'),
@@ -361,7 +364,7 @@ export const defaultGroups = [
 		],
 		notes: [
 			'Wrap inputs in a form for state collection',
-			'button action="continue" sends label as message',
+			'button action="send" posts its message (or label) as the next user message',
 		],
 	},
 	{

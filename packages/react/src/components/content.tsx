@@ -38,8 +38,7 @@ export function Link({ props, className, onAction, isStreaming }: ComponentProps
 			type: 'link_click',
 			action,
 			label,
-			tagName: 'link',
-			params: url ? { url } : undefined,
+			...(url && { href: url }),
 		}
 		onAction(event)
 	}

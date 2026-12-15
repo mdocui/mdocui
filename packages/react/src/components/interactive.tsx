@@ -1,5 +1,5 @@
 import type { ActionEvent } from '@mdocui/core'
-import { buttonGroup as buttonGroupSpec } from '@mdocui/core'
+import { buttonEvent, buttonGroup as buttonGroupSpec } from '@mdocui/core'
 import { createContext, useContext, useId, useState } from 'react'
 import type { ComponentProps } from '../context'
 import { renderVNode } from '../render-vnode'
@@ -20,16 +20,7 @@ export function Button({ props, className, onAction, isStreaming }: ComponentPro
 
 	const handleClick = () => {
 		if (isDisabled || inForm) return
-		const knownKeys = new Set(['action', 'label', 'disabled', 'variant'])
-		const rest = Object.fromEntries(Object.entries(props).filter(([k]) => !knownKeys.has(k)))
-		const event: ActionEvent = {
-			type: 'button_click',
-			action,
-			label,
-			tagName: 'button',
-			...(Object.keys(rest).length > 0 && { params: rest }),
-		}
-		onAction(event)
+		onAction(buttonEvent(props, action, label))
 		setClicked(true)
 	}
 
@@ -192,8 +183,8 @@ export function Toggle({ props, className, onAction, isStreaming }: ComponentPro
 		onAction({
 			type: 'select_change',
 			action: `change:${name}`,
-			tagName: 'toggle',
-			params: { name, value: e.target.checked },
+			name,
+			value: e.target.checked,
 		})
 	}
 
@@ -237,8 +228,8 @@ export function Select({ props, className, onAction, isStreaming }: ComponentPro
 		onAction({
 			type: 'select_change',
 			action: `change:${name}`,
-			tagName: 'select',
-			params: { name, value: e.target.value },
+			name,
+			value: e.target.value,
 		})
 	}
 
@@ -299,8 +290,8 @@ export function Checkbox({ props, className, onAction, isStreaming }: ComponentP
 		onAction({
 			type: 'select_change',
 			action: `change:${name}`,
-			tagName: 'checkbox',
-			params: { name, value: e.target.checked },
+			name,
+			value: e.target.checked,
 		})
 	}
 
@@ -351,7 +342,6 @@ export function Form({ props, className, children, onAction, isStreaming }: Comp
 			action,
 			formName,
 			formState: state,
-			tagName: 'form',
 		}
 		onAction(event)
 		setSubmitted(true)

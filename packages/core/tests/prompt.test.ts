@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
+import { allDefinitions, defaultGroups } from '../src/definitions'
 import { generatePrompt } from '../src/prompt'
 import { ComponentRegistry, defineComponent } from '../src/registry'
+import type { ActionEvent } from '../src/types'
 
 describe('generatePrompt', () => {
 	it('generates basic prompt with components', () => {
@@ -141,5 +143,23 @@ describe('generatePrompt', () => {
 		expect(prompt).toContain('### Data')
 		// callout is ungrouped, should still appear
 		expect(prompt).toContain('Highlighted message')
+	})
+})
+
+describe('send action', () => {
+	it('prompt documents action="send"', () => {
+		const reg = new ComponentRegistry()
+		reg.registerAll(allDefinitions)
+		const prompt = generatePrompt(reg, { groups: defaultGroups })
+		expect(prompt).toContain('action="send"')
+		expect(prompt).not.toContain('action="continue"')
+	})
+
+	it('narrowing on send gives text as a string', () => {
+		const handle = (e: ActionEvent) => {
+			if (e.type === 'send') expectTypeOf(e.text).toEqualTypeOf<string>()
+			if (e.type === 'select_change') expectTypeOf(e.value).toEqualTypeOf<string | boolean>()
+		}
+		expect(handle).toBeTypeOf('function')
 	})
 })
