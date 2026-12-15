@@ -148,6 +148,7 @@ export class MdocUIElement extends HTMLElement {
 			whileOpen: (name: string) => this.registry.whileOpen(name),
 			resolveProps: (name: string, props: Record<string, unknown>) =>
 				this.registry.resolveProps(name, props),
+			skipsBlankText: (name: string) => this.registry.skipsBlankText(name),
 			isStreaming: () => this.streaming,
 			emit: this.emit,
 			onError: this.onError,

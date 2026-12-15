@@ -60,6 +60,11 @@ export class ComponentRegistry {
 		return this.components.get(name)?.whileOpen ?? 'progressive'
 	}
 
+	/** Blank text between listed children (like tab inside tabs) is skipped, or tabs would count it as a panel. */
+	skipsBlankText(name: string): boolean {
+		return Array.isArray(this.components.get(name)?.children)
+	}
+
 	knownTags(): Set<string> {
 		return new Set(this.components.keys())
 	}

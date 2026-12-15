@@ -210,7 +210,10 @@ function renderComponentNode(
 		}
 	}
 
-	const rendered = node.children.map((child, i) => {
+	const kids = ctx.registry.skipsBlankText(node.name)
+		? node.children.filter((child) => child.type !== 'prose' || child.content.trim())
+		: node.children
+	const rendered = kids.map((child, i) => {
 		const childId = child.type === 'component' ? `${child.name}-${i}` : `p-${i}`
 		return renderNode(child, `${key}-${childId}`, ctx, renderProse, classNames, pending)
 	})

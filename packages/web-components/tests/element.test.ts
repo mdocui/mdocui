@@ -294,6 +294,16 @@ describe('accessibility', () => {
 		expect(tabsEls[0].getAttribute('aria-selected')).toBe('true')
 	})
 
+	it('shows the right panel when line breaks sit between the tabs', () => {
+		const el = create()
+		el.markup =
+			'{% tabs labels=["One","Two"] %}\n{% tab label="One" %}\nfirst\n{% /tab %}\n{% tab label="Two" %}\nsecond\n{% /tab %}\n{% /tabs %}'
+		const panel = el.querySelector('[role="tabpanel"]') as HTMLElement
+		expect(panel.textContent).toContain('first')
+		;(el.querySelectorAll('[role="tab"]')[1] as HTMLElement).click()
+		expect(panel.textContent).toContain('second')
+	})
+
 	it('takes a submitted form out of the tab order', () => {
 		const el = create()
 		el.markup = '{% form name="f" %}{% input name="a" label="A" /%}{% /form %}'

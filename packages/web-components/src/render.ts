@@ -74,6 +74,7 @@ export interface RenderOptions {
 	resolveProps?: (name: string, props: Record<string, unknown>) => Record<string, unknown> | null
 	/** A tag still arriving inside `host`: its placeholder goes at the end of host's body. */
 	pending?: { host: ASTNode; tag: string }
+	skipsBlankText?: (name: string) => boolean
 }
 
 let counter = 0
@@ -102,7 +103,9 @@ export function renderNode(node: ASTNode, opts: RenderOptions): Node | null {
 	// Children are rendered first so a component can place them wherever its
 	// description says, and so a failure inside one is caught with the parent.
 	let slot: Node[] | null = null
-	const kids = component.children ?? []
+	const kids = (component.children ?? []).filter(
+		(child) => child.type !== 'prose' || !opts.skipsBlankText?.(name) || child.content.trim(),
+	)
 	if (kids.length > 0) {
 		slot = []
 		kids.forEach((child) => {
