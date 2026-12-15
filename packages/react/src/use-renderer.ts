@@ -33,6 +33,8 @@ export function useRenderer({ registry }: UseRendererOptions): UseRendererReturn
 	registryRef.current = registry
 
 	const streamingRef = useRef(false)
+	// Text the parser holds from replaceContent, while it can still be appended to.
+	const streamedTextRef = useRef<string | null>(null)
 	const doneRef = useRef(false)
 	const rafRef = useRef<number | null>(null)
 
@@ -52,6 +54,7 @@ export function useRenderer({ registry }: UseRendererOptions): UseRendererReturn
 	const push = useCallback(
 		(chunk: string) => {
 			if (doneRef.current) return
+			streamedTextRef.current = null
 			if (!streamingRef.current) {
 				streamingRef.current = true
 				setIsStreaming(true)
@@ -81,6 +84,7 @@ export function useRenderer({ registry }: UseRendererOptions): UseRendererReturn
 		}
 		const parser = getParser()
 		parser.flush()
+		streamedTextRef.current = null
 		setNodes([...parser.getNodes()])
 		setMeta(parser.getMeta())
 		streamingRef.current = false
@@ -95,22 +99,29 @@ export function useRenderer({ registry }: UseRendererOptions): UseRendererReturn
 				rafRef.current = null
 			}
 			doneRef.current = false
-			parserRef.current?.reset()
-			parserRef.current = null
-			const parser = getParser()
-			parser.write(content)
+			const previous = streamedTextRef.current
+			if (previous !== null && parserRef.current && content.startsWith(previous)) {
+				if (content.length > previous.length)
+					parserRef.current.write(content.slice(previous.length))
+			} else {
+				parserRef.current?.reset()
+				parserRef.current = null
+				getParser().write(content)
+			}
+			const active = getParser()
+			streamedTextRef.current = options?.streaming ? content : null
 			if (options?.streaming) {
 				if (!streamingRef.current) {
 					streamingRef.current = true
 					setIsStreaming(true)
 				}
 			} else {
-				parser.flush()
+				active.flush()
 				streamingRef.current = false
 				setIsStreaming(false)
 			}
-			setNodes(options?.streaming ? parser.getSnapshot() : [...parser.getNodes()])
-			setMeta(parser.getMeta())
+			setNodes(options?.streaming ? active.getSnapshot() : [...active.getNodes()])
+			setMeta(active.getMeta())
 		},
 		[getParser],
 	)
@@ -121,6 +132,7 @@ export function useRenderer({ registry }: UseRendererOptions): UseRendererReturn
 			rafRef.current = null
 		}
 		doneRef.current = false
+		streamedTextRef.current = null
 		parserRef.current?.reset()
 		parserRef.current = null
 		setNodes([])

@@ -1,6 +1,6 @@
-import { allDefinitions, ComponentRegistry } from '@mdocui/core'
+import { allDefinitions, ComponentRegistry, StreamingParser } from '@mdocui/core'
 import { act, renderHook } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useRenderer } from '../src/use-renderer'
 
 function createRegistry() {
@@ -169,5 +169,61 @@ describe('useRenderer', () => {
 				true,
 			)
 		})
+	})
+})
+
+describe('replaceContent with growing text', () => {
+	afterEach(() => vi.restoreAllMocks())
+
+	it('appending text writes only the new part', () => {
+		const write = vi.spyOn(StreamingParser.prototype, 'write')
+		const { result } = renderHook(() => useRenderer({ registry: createRegistry() }))
+		act(() => result.current.replaceContent('Hello', { streaming: true }))
+		act(() => result.current.replaceContent('Hello world', { streaming: true }))
+		expect(write.mock.calls.map((c) => c[0])).toEqual(['Hello', ' world'])
+		expect(result.current.nodes).toEqual([{ type: 'prose', content: 'Hello world' }])
+	})
+
+	it('re-parses when text diverges after a shared prefix', () => {
+		const { result } = renderHook(() => useRenderer({ registry: createRegistry() }))
+		act(() => result.current.replaceContent('Hello {% stat label="A"', { streaming: true }))
+		act(() => result.current.replaceContent('Hello world', { streaming: true }))
+		expect(result.current.nodes).toEqual([{ type: 'prose', content: 'Hello world' }])
+		expect(result.current.meta.pendingTag).toBeUndefined()
+	})
+
+	it('re-parses when text gets shorter', () => {
+		const { result } = renderHook(() => useRenderer({ registry: createRegistry() }))
+		act(() => result.current.replaceContent('Hello world', { streaming: true }))
+		act(() => result.current.replaceContent('Hi', { streaming: true }))
+		expect(result.current.nodes).toEqual([{ type: 'prose', content: 'Hi' }])
+	})
+
+	it('re-parses after a finished message instead of appending to it', () => {
+		const write = vi.spyOn(StreamingParser.prototype, 'write')
+		const { result } = renderHook(() => useRenderer({ registry: createRegistry() }))
+		act(() => result.current.replaceContent('Hello'))
+		act(() => result.current.replaceContent('Hello again', { streaming: true }))
+		expect(write.mock.calls.map((c) => c[0])).toEqual(['Hello', 'Hello again'])
+		expect(result.current.nodes).toEqual([{ type: 'prose', content: 'Hello again' }])
+	})
+
+	it('re-parses after done() instead of appending to a flushed parser', () => {
+		const { result } = renderHook(() => useRenderer({ registry: createRegistry() }))
+		act(() => result.current.replaceContent('A {% stat label="R"', { streaming: true }))
+		act(() => result.current.done())
+		act(() => result.current.replaceContent('A {% stat label="R" value="1" /%}'))
+		expect(result.current.nodes.some((n) => n.type === 'component' && n.name === 'stat')).toBe(true)
+		expect(result.current.nodes.some((n) => n.type === 'prose' && n.content.includes('{%'))).toBe(
+			false,
+		)
+	})
+
+	it('finishes a streamed message by appending the rest', () => {
+		const { result } = renderHook(() => useRenderer({ registry: createRegistry() }))
+		act(() => result.current.replaceContent('A {% stat label="R"', { streaming: true }))
+		act(() => result.current.replaceContent('A {% stat label="R" value="1" /%}'))
+		expect(result.current.isStreaming).toBe(false)
+		expect(result.current.nodes.some((n) => n.type === 'component' && n.name === 'stat')).toBe(true)
 	})
 })
