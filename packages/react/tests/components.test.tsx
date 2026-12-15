@@ -104,6 +104,21 @@ describe('Layout components', () => {
 		fireEvent.click(screen.getByText('Second'))
 		expect(screen.getByText('Panel 2')).toBeDefined()
 	})
+
+	it('keeps line breaks out of grid cells', () => {
+		const { container } = renderNodes([
+			componentNode('grid', { cols: 2 }, [
+				{ type: 'prose', content: '\n' },
+				componentNode('stat', { label: 'A', value: '1' }),
+				{ type: 'prose', content: '\n' },
+				componentNode('stat', { label: 'B', value: '2' }),
+				{ type: 'prose', content: '\n' },
+			]),
+		])
+		const grid = container.querySelector('[data-mdocui-grid]') as HTMLElement
+		expect(grid.children).toHaveLength(2)
+		expect(grid.querySelector('[data-mdocui-prose]')).toBeNull()
+	})
 })
 
 describe('Interactive components', () => {

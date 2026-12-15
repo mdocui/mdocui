@@ -304,6 +304,15 @@ describe('accessibility', () => {
 		expect(panel.textContent).toContain('second')
 	})
 
+	it('keeps line breaks out of stack cells', () => {
+		const el = create()
+		el.markup =
+			'{% stack direction="horizontal" %}\n{% badge label="a" /%}\n{% badge label="b" /%}\n{% /stack %}'
+		const stack = el.querySelector('[data-mdocui-stack]') as HTMLElement
+		expect(stack.children).toHaveLength(2)
+		expect(stack.querySelector('[data-mdocui-prose]')).toBeNull()
+	})
+
 	it('takes a submitted form out of the tab order', () => {
 		const el = create()
 		el.markup = '{% form name="f" %}{% input name="a" label="A" /%}{% /form %}'
