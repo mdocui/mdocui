@@ -2,7 +2,6 @@ import type { ActionEvent, ComponentRegistry } from '@mdocui/core'
 import { createContext, useContext } from 'react'
 
 export type ActionHandler = (event: ActionEvent) => void
-export type ComponentMap = Record<string, React.ComponentType<ComponentProps>>
 
 export interface ComponentErrorEvent {
 	componentName: string
@@ -10,9 +9,9 @@ export interface ComponentErrorEvent {
 	props: Record<string, unknown>
 }
 
-export interface ComponentProps {
+export interface ComponentProps<P = Record<string, unknown>> {
 	name: string
-	props: Record<string, unknown>
+	props: P
 	children?: React.ReactNode
 	className?: string
 	onAction: ActionHandler
@@ -22,10 +21,10 @@ export interface ComponentProps {
 }
 
 export interface RendererContext {
-	components: ComponentMap
+	components: Record<string, React.ComponentType<ComponentProps>>
 	onAction: ActionHandler
 	isStreaming: boolean
-	registry?: ComponentRegistry
+	registry: ComponentRegistry
 	contextData?: Record<string, unknown>
 	onError?: (event: ComponentErrorEvent) => void
 	renderPendingComponent?: ((pendingTag?: string) => React.ReactNode) | null

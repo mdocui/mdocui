@@ -1,4 +1,3 @@
-import { allDefinitions, ComponentRegistry } from '@mdocui/core'
 import { Badge, Callout, CodeBlock, Image, Link } from './components/content'
 import { Chart, Progress, Stat, Table } from './components/data'
 import {
@@ -12,9 +11,9 @@ import {
 	Toggle,
 } from './components/interactive'
 import { Accordion, Card, Divider, Grid, Stack, Tab, Tabs } from './components/layout'
-import type { ComponentMap } from './context'
+import type { ComponentProps } from './context'
 
-export const defaultComponents: ComponentMap = {
+export const defaultComponents: Record<string, React.ComponentType<ComponentProps>> = {
 	stack: Stack,
 	grid: Grid,
 	card: Card,
@@ -39,10 +38,4 @@ export const defaultComponents: ComponentMap = {
 	image: Image,
 	'code-block': CodeBlock,
 	link: Link,
-}
-
-export function createDefaultRegistry(): ComponentRegistry {
-	const registry = new ComponentRegistry()
-	registry.registerAll(allDefinitions)
-	return registry
 }

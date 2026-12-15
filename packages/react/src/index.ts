@@ -1,15 +1,15 @@
-export { allDefinitions, defaultGroups } from '@mdocui/core'
+export { allDefinitions, createRegistry, defaultGroups } from '@mdocui/core'
 export type { AnimateInProps } from './animations'
 export { AnimateIn } from './animations'
+export type { MdocComponent } from './component'
+export { component } from './component'
 export type {
 	ActionHandler,
 	ComponentErrorEvent,
-	ComponentMap,
 	ComponentProps,
 	RendererContext,
 } from './context'
 export { MdocUIProvider, useMdocUI } from './context'
-export { createDefaultRegistry, defaultComponents } from './defaults'
 export { MdocUIErrorBoundary } from './error-boundary'
 export type { SimpleMarkdownProps } from './prose'
 export { SimpleMarkdown } from './prose'

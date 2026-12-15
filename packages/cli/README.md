@@ -26,7 +26,8 @@ npx @mdocui/cli init
 
 Creates:
 - `mdocui.config.ts` — config with all 24 component definitions
-- `src/lib/mdoc-registry.ts` — component registry setup
+- `src/lib/mdoc-definitions.ts` — your component definitions (server-safe, used by the API route)
+- `src/lib/mdoc-components.ts` — a React renderer for each of your definitions
 - `src/components/mdoc-message.tsx` — streaming message component using `useRenderer`
 - `.env.example` — API key placeholders
 - `src/app/api/chat/route.ts` — streaming API route (Next.js only)

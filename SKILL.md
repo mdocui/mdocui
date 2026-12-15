@@ -31,7 +31,7 @@ Here are the results.
 Revenue is trending up.
 {% /callout %}
 
-{% button action="continue" label="Show details" /%}
+{% button action="send" label="Show details" /%}
 ```
 
 Self-closing tags: `{% tagname attr="value" /%}`
@@ -66,12 +66,10 @@ The `verbosity` option controls prompt size: `minimal` (compact, tag names only)
 ### 3. Render with React
 
 ```tsx
-import { Renderer, defaultComponents, useRenderer, createDefaultRegistry } from '@mdocui/react'
-
-const registry = createDefaultRegistry()
+import { Renderer, useRenderer } from '@mdocui/react'
 
 function Chat() {
-  const { nodes, isStreaming, push, done, meta } = useRenderer({ registry })
+  const { nodes, isStreaming, push, done, meta } = useRenderer()
 
   // Feed LLM chunks: push(chunk)
   // When stream ends: done()
@@ -80,14 +78,12 @@ function Chat() {
   return (
     <Renderer
       nodes={nodes}
-      components={defaultComponents}
-      registry={registry}                // enables Zod prop validation after stream ends
       isStreaming={isStreaming}
       meta={meta}                        // enables shimmer placeholders for pending tags
       contextData={{ userId: '123' }}    // arbitrary data passed to all components
       classNames={{ button: 'bg-blue-600 text-white', card: 'border-zinc-700' }}
       onAction={(event) => {
-        if (event.action === 'continue') sendMessage(event.label)
+        if (event.type === 'send') sendMessage(event.text)
       }}
       onError={(event) => {
         console.error(`Component <${event.componentName}> failed:`, event.error)
@@ -123,28 +119,40 @@ Or override via CSS targeting `data-mdocui-*` attributes:
 
 ### 5. Custom components
 
-Override any component or bring your own:
+Define a component once with `component()`; its props are typed from the schema. Pass a built-in's name to restyle it:
 
 ```tsx
-const myComponents = {
-  ...defaultComponents,
-  button: MyButton,      // swap one
-  card: MyShadcnCard,    // use shadcn
-}
+import { createRegistry, defineComponent, generatePrompt } from '@mdocui/core'
+import { component } from '@mdocui/react'
 
-<Renderer components={myComponents} />
+// definitions.ts imports only @mdocui/core, so server routes can use it
+const weather = defineComponent({ name: 'weather', description: 'City weather',
+  props: z.object({ city: z.string(), tempC: z.number() }), children: 'none' })
+
+// Server (import createRegistry from @mdocui/core, never @mdocui/react)
+const systemPrompt = generatePrompt(createRegistry([weather]))  // built-ins plus yours
+
+// Client
+const components = [
+  component(weather, ({ props }) => <p>{props.city}: {props.tempC}°C</p>),
+  component('button', MyButton),     // swap one built-in
+  component('card', MyShadcnCard),   // use shadcn
+]
+const { nodes } = useRenderer({ components })
+<Renderer nodes={nodes} components={components} />
 ```
 
 Every component receives `ComponentProps`:
 
 ```typescript
-interface ComponentProps {
+interface ComponentProps<P = Record<string, unknown>> {
   name: string
-  props: Record<string, unknown>
+  props: P
   children?: React.ReactNode
   className?: string
   onAction: ActionHandler
   isStreaming: boolean
+  isOpen: boolean        // true until the closing tag arrives
 }
 ```
 
@@ -153,8 +161,7 @@ interface ComponentProps {
 ```typescript
 interface RendererProps {
   nodes: ASTNode[]                    // parsed AST from useRenderer
-  components?: ComponentMap           // component map (default: defaultComponents)
-  registry?: ComponentRegistry        // enables Zod prop validation after streaming
+  components?: MdocComponent[]        // from component(); a built-in's name replaces it
   onAction?: ActionHandler            // single callback for all interactions
   onError?: (event: ComponentErrorEvent) => void  // catch component render errors
   isStreaming?: boolean               // true while LLM is still streaming
@@ -237,15 +244,15 @@ Nest layout components to build rich dashboards:
 
 ```typescript
 onAction={(event) => {
-  // event.type: 'button_click' | 'form_submit' | 'select_change' | 'link_click'
-  // event.action: string identifier
-  // event.label: button/link text
-  // event.formState: form field values (on submit)
-  // event.params: extra data (e.g. { url } for links)
-
-  if (event.action === 'continue') sendMessage(event.label)
-  if (event.action.startsWith('submit:')) sendMessage(JSON.stringify(event.formState))
-  if (event.action === 'open_url') window.open(event.params.url, '_blank')
+  // Narrow on event.type to read its fields:
+  //   send          { text }                      button with action="send"
+  //   button_click  { action, label, params? }
+  //   form_submit   { action, formName, formState }
+  //   select_change { action, name, value }
+  //   link_click    { action, label, href? }
+  if (event.type === 'send') sendMessage(event.text)
+  if (event.type === 'form_submit') sendMessage(JSON.stringify(event.formState))
+  if (event.type === 'link_click' && event.href) window.open(event.href, '_blank')
 }}
 ```
 
@@ -319,7 +326,7 @@ Compose existing components for shopping-style product cards:
 
 Lightweight mesh with responsive cushioning.
 
-{% button action="continue" label="View Running Shoe Pro" variant="primary" /%}
+{% button action="send" label="View Running Shoe Pro" variant="primary" /%}
 {% /card %}
 {% /grid %}
 ```

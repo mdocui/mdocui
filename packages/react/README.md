@@ -15,12 +15,10 @@ npm install @mdocui/react @mdocui/core
 ## Quick Start
 
 ```tsx
-import { Renderer, useRenderer, defaultComponents, createDefaultRegistry } from '@mdocui/react'
-
-const registry = createDefaultRegistry()
+import { Renderer, useRenderer } from '@mdocui/react'
 
 function Chat() {
-  const { nodes, meta, isStreaming, push, done, reset } = useRenderer({ registry })
+  const { nodes, meta, isStreaming, push, done, reset } = useRenderer()
 
   // Feed chunks from your LLM stream
   async function onStream(reader: ReadableStreamDefaultReader<string>) {
@@ -50,14 +48,14 @@ function Chat() {
 Hook that wraps `@mdocui/core`'s `StreamingParser`. Manages parse state in React and returns reactive AST nodes. Automatically batches renders to at most one per frame (~60fps) for smooth streaming performance.
 
 ```ts
-const { nodes, meta, isStreaming, push, done, reset } = useRenderer({ registry })
+const { nodes, meta, isStreaming, push, done, reset } = useRenderer({ components })
 ```
 
 ### Options
 
 | Option | Type | Description |
 |--------|------|-------------|
-| `registry` | `ComponentRegistry` | Component registry from `@mdocui/core` |
+| `components` | `MdocComponent[]` | Your components from `component()`, so their tags are recognized. Built-ins are always included. Optional. |
 
 ### Return value (`UseRendererReturn`)
 
@@ -75,12 +73,12 @@ const { nodes, meta, isStreaming, push, done, reset } = useRenderer({ registry }
 
 ## `Renderer`
 
-Renders an `ASTNode[]` tree into React elements using a component map.
+Renders an `ASTNode[]` tree into React elements with the 24 built-ins plus your components.
 
 ```tsx
 <Renderer
   nodes={nodes}
-  components={defaultComponents}
+  components={components}
   onAction={handleAction}
   isStreaming={isStreaming}
   renderProse={(content, key) => <Markdown key={key}>{content}</Markdown>}
@@ -92,11 +90,10 @@ Renders an `ASTNode[]` tree into React elements using a component map.
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `nodes` | `ASTNode[]` | required | AST from `useRenderer` or `StreamingParser` |
-| `components` | `ComponentMap` | all 24 built-ins | Custom components merged on top of defaults (see below) |
+| `components` | `MdocComponent[]` | — | Your components from `component()`; one with a built-in's name replaces it (see below) |
 | `onAction` | `ActionHandler` | no-op | Callback for interactive events |
 | `onError` | `(event: ComponentErrorEvent) => void` | — | Callback when a component throws during render. Receives `{ componentName, error, props }` |
 | `isStreaming` | `boolean` | `false` | Whether the LLM is still streaming |
-| `registry` | `ComponentRegistry` | — | Optional registry for prop validation warnings (dev aid) |
 | `meta` | `ParseMeta` | — | Parse metadata from `useRenderer` — enables shimmer for pending components |
 | `renderProse` | `(content: string, key: string) => ReactNode` | built-in `SimpleMarkdown` | Custom renderer for prose nodes (see below) |
 | `renderPendingComponent` | `((tag?: string) => ReactNode) \| null` | built-in `ComponentShimmer` | Custom shimmer during streaming. Pass `null` to disable |
@@ -107,16 +104,13 @@ Renders an `ASTNode[]` tree into React elements using a component map.
 
 ## Prop Validation
 
-Pass a `registry` to get `console.warn` messages when the LLM sends invalid props:
+The Renderer checks props against each component's schema and logs a `console.warn` when the LLM sends invalid ones:
 
-```tsx
-const registry = createDefaultRegistry()
-
-<Renderer nodes={nodes} registry={registry} />
-// console.warn: [mdocui] <chart> invalid props: Expected string, received number
+```
+[mdocui] <chart> invalid props: Expected string, received number
 ```
 
-Validation only runs **after streaming ends** and only for components registered in the given registry. No performance cost during streaming, no noise for unregistered components.
+Validation only runs **after streaming ends**, so there is no cost while streaming. The component still renders with the props it was given.
 
 ---
 
@@ -125,7 +119,7 @@ Validation only runs **after streaming ends** and only for components registered
 When a component tag is being buffered during streaming, the Renderer shows a skeleton placeholder. Pass `meta` from `useRenderer` to enable it:
 
 ```tsx
-const { nodes, meta, isStreaming } = useRenderer({ registry })
+const { nodes, meta, isStreaming } = useRenderer()
 
 <Renderer nodes={nodes} isStreaming={isStreaming} meta={meta} />
 ```
@@ -167,7 +161,7 @@ Any markdown library works -- `react-markdown`, `marked`, `markdown-it`, etc.
 
 ## Components (24)
 
-All default components are available via `defaultComponents` and registered in `createDefaultRegistry()`.
+All 24 are always available. `createRegistry()` from `@mdocui/core` returns them, plus any definitions you pass, for `generatePrompt()`.
 
 ### Layout (7)
 
@@ -217,15 +211,16 @@ All default components are available via `defaultComponents` and registered in `
 
 ## `ComponentProps`
 
-Every component in the `ComponentMap` receives the same props interface:
+Every component receives the same props interface. With `component()`, `P` is inferred from the schema:
 
 ```ts
-interface ComponentProps {
+interface ComponentProps<P = Record<string, unknown>> {
   name: string                       // tag name, e.g. "button"
-  props: Record<string, unknown>     // parsed attributes from the tag
+  props: P                           // parsed attributes from the tag
   children?: React.ReactNode         // rendered child nodes (for body tags)
   onAction: ActionHandler            // fire an ActionEvent
   isStreaming: boolean               // whether the LLM is still streaming
+  isOpen: boolean                    // true until the component's closing tag arrives
 }
 ```
 
@@ -256,7 +251,7 @@ function handleAction(event: ActionEvent) {
   }
 }
 
-<Renderer nodes={nodes} components={defaultComponents} onAction={handleAction} />
+<Renderer nodes={nodes} onAction={handleAction} />
 ```
 
 ---
@@ -314,10 +309,48 @@ maintain. See CONTRIBUTING.md for the checklist.
 
 ## Custom Components
 
-Pass custom components via the `components` prop — they merge on top of the 24 built-in defaults. You only need to pass overrides, not the full map:
+Define a component once with `component()`: the schema the model is prompted with, and the React component that renders it. Props are typed from the schema.
 
 ```tsx
-import type { ComponentProps } from '@mdocui/react'
+// definitions.ts: imports only @mdocui/core, so server code can use it
+import { defineComponent } from '@mdocui/core'
+import { z } from 'zod'
+
+export const weather = defineComponent({
+  name: 'weather',
+  description: 'Current weather for a city',
+  props: z.object({ city: z.string(), tempC: z.number() }),
+  children: 'none',
+})
+```
+
+```ts
+// Server: the prompt includes the built-ins plus yours
+import { createRegistry, generatePrompt } from '@mdocui/core'
+import { weather } from './definitions'
+
+const systemPrompt = generatePrompt(createRegistry([weather]))
+```
+
+```tsx
+// Client: pair the definition with its renderer; props are typed from the schema
+import { component, Renderer, useRenderer } from '@mdocui/react'
+import { weather } from './definitions'
+
+const components = [
+  component(weather, ({ props }) => <p>{props.city}: {props.tempC}°C</p>),
+]
+
+const { nodes } = useRenderer({ components })
+<Renderer nodes={nodes} components={components} />
+```
+
+Keep the list at module level so it is the same array on every render.
+
+To restyle a built-in, pass its name instead of a definition. All other built-ins still work:
+
+```tsx
+import { component, type ComponentProps } from '@mdocui/react'
 
 function MyCard({ props, children }: ComponentProps) {
   return (
@@ -328,8 +361,9 @@ function MyCard({ props, children }: ComponentProps) {
   )
 }
 
-// MyCard replaces the built-in card; all other 23 components still work
-<Renderer nodes={nodes} components={{ card: MyCard }} />
+const components = [component('card', MyCard)]
+
+<Renderer nodes={nodes} components={components} />
 ```
 
 ---

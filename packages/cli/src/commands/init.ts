@@ -35,19 +35,29 @@ function detectFramework(cwd: string): DetectedProject {
 
 // ── File templates ─────────────────────────────────────────
 
-function registryTemplate(): string {
-	return `import { createDefaultRegistry } from '@mdocui/react'
+function definitionsTemplate(): string {
+	return `import type { ComponentDefinition } from '@mdocui/core'
 
-// Pre-built registry with all 24 built-in mdocUI components:
+// Your own component definitions. The 24 built-ins are always included:
 //   Layout:      stack, grid, card, divider, accordion, tabs, tab
 //   Interactive: button, button-group, input, textarea, select, checkbox, toggle, form
 //   Data:        chart, table, stat, progress
 //   Content:     callout, badge, image, code-block, link
 //
-// To add custom components, use the ComponentRegistry API directly:
-//   import { allDefinitions, ComponentRegistry } from '@mdocui/core'
+// This file imports only @mdocui/core, so the API route can use it on the server.
+// Add definitions with defineComponent({ name, description, props, children }),
+// then give each one a renderer in mdoc-components.ts.
+export const definitions: ComponentDefinition[] = []
+`
+}
 
-export const registry = createDefaultRegistry()
+function componentsTemplate(): string {
+	return `import type { MdocComponent } from '@mdocui/react'
+
+// A renderer for each of your definitions, for example:
+//   component(weather, ({ props }) => <p>{props.city}</p>)
+// Pass a built-in's name to restyle it: component('card', MyCard)
+export const components: MdocComponent[] = []
 `
 }
 
@@ -55,9 +65,9 @@ function mdocMessageTemplate(): string {
 	return `'use client'
 
 import { useCallback, useRef } from 'react'
-import { Renderer, useRenderer, defaultComponents } from '@mdocui/react'
+import { Renderer, useRenderer } from '@mdocui/react'
 import type { ActionHandler } from '@mdocui/react'
-import { registry } from '@/lib/mdoc-registry'
+import { components } from '@/lib/mdoc-components'
 
 interface MdocMessageProps {
   /** Called when the user clicks a button or submits a form */
@@ -71,7 +81,7 @@ interface MdocMessageProps {
 }
 
 export function MdocMessage({ onAction, onSend, renderProse, classNames }: MdocMessageProps) {
-  const { nodes, isStreaming, push, done, reset } = useRenderer({ registry })
+  const { nodes, isStreaming, push, done, reset } = useRenderer({ components })
   const abortRef = useRef<AbortController | null>(null)
 
   const handleAction: ActionHandler = useCallback(
@@ -122,7 +132,7 @@ export function MdocMessage({ onAction, onSend, renderProse, classNames }: MdocM
   return (
     <Renderer
       nodes={nodes}
-      components={defaultComponents}
+      components={components}
       onAction={handleAction}
       isStreaming={isStreaming}
       renderProse={renderProse}
@@ -151,11 +161,11 @@ OPENAI_API_KEY=
 
 function nextjsRouteTemplate(): string {
 	return `import { type NextRequest, NextResponse } from 'next/server'
-import { allDefinitions, ComponentRegistry, defaultGroups, generatePrompt } from '@mdocui/core'
+import { createRegistry, defaultGroups, generatePrompt } from '@mdocui/core'
+import { definitions } from '@/lib/mdoc-definitions'
 
-// Build the system prompt once at module level
-const registry = new ComponentRegistry().registerAll(allDefinitions)
-const systemPrompt = generatePrompt(registry, {
+// Build the system prompt once at module level: the built-ins plus your definitions
+const systemPrompt = generatePrompt(createRegistry(definitions), {
   groups: defaultGroups,
   preamble: 'You are a helpful assistant. Use mdocUI components to create rich, interactive responses.',
 })
@@ -348,7 +358,8 @@ export async function init(cwd: string) {
 	const files: ScaffoldedFile[] = []
 
 	// Always generate these
-	files.push({ relativePath: 'src/lib/mdoc-registry.ts', content: registryTemplate() })
+	files.push({ relativePath: 'src/lib/mdoc-definitions.ts', content: definitionsTemplate() })
+	files.push({ relativePath: 'src/lib/mdoc-components.ts', content: componentsTemplate() })
 	files.push({ relativePath: 'src/components/mdoc-message.tsx', content: mdocMessageTemplate() })
 	files.push({ relativePath: '.env.example', content: envExampleTemplate() })
 	files.push({ relativePath: 'mdocui.config.ts', content: configTemplate() })

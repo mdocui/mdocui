@@ -109,10 +109,9 @@ pnpm add @mdocui/core @mdocui/react
 `generatePrompt()` merges two layers into one prompt: the **library layer** (tag syntax, component signatures, composition rules — auto-generated from the registry) and your **app layer** (preamble, domain rules, examples). You never write syntax docs manually.
 
 ```typescript
-import { generatePrompt } from '@mdocui/core'
-import { createDefaultRegistry, defaultGroups } from '@mdocui/react'
+import { createRegistry, defaultGroups, generatePrompt } from '@mdocui/core'
 
-const registry = createDefaultRegistry()
+const registry = createRegistry()
 const systemPrompt = generatePrompt(registry, {
   preamble: 'You are a helpful assistant.',
   groups: defaultGroups,
@@ -123,13 +122,10 @@ const systemPrompt = generatePrompt(registry, {
 ### 2. Render streamed output
 
 ```tsx
-import { useRenderer } from '@mdocui/react'
-import { Renderer, defaultComponents, createDefaultRegistry } from '@mdocui/react'
-
-const registry = createDefaultRegistry()
+import { Renderer, useRenderer } from '@mdocui/react'
 
 function Chat() {
-  const { nodes, isStreaming, push, done } = useRenderer({ registry })
+  const { nodes, isStreaming, push, done } = useRenderer()
 
   // Call push(chunk) as tokens arrive from LLM
   // Call done() when stream ends
@@ -138,7 +134,6 @@ function Chat() {
   return (
     <Renderer
       nodes={nodes}
-      components={defaultComponents}
       isStreaming={isStreaming}
       onAction={(event) => {
         if (event.type === 'send') {
@@ -197,18 +192,58 @@ interface ComponentProps {
 }
 ```
 
-### Override specific components
+### Add your own components
+
+Define a component once: the schema the model is prompted with and the React
+component that renders it, with props typed from the schema.
 
 ```tsx
-import { defaultComponents, Renderer } from '@mdocui/react'
+// definitions.ts: imports only @mdocui/core, so server code can use it
+import { defineComponent } from '@mdocui/core'
+import { z } from 'zod'
 
-const myComponents = {
-  ...defaultComponents,
-  button: MyButton,     // swap just the button
-  card: MyShadcnCard,   // use your shadcn card
-}
+export const weather = defineComponent({
+  name: 'weather',
+  description: 'Current weather for a city',
+  props: z.object({ city: z.string(), tempC: z.number() }),
+  children: 'none',
+})
+```
 
-<Renderer nodes={nodes} components={myComponents} />
+```ts
+// Server: the prompt includes the built-ins plus yours
+import { createRegistry, generatePrompt } from '@mdocui/core'
+import { weather } from './definitions'
+
+const systemPrompt = generatePrompt(createRegistry([weather]))
+```
+
+```tsx
+// Client: pair the definition with its renderer; props are typed from the schema
+import { component, Renderer, useRenderer } from '@mdocui/react'
+import { weather } from './definitions'
+
+const components = [
+  component(weather, ({ props }) => <p>{props.city}: {props.tempC}°C</p>),
+]
+
+const { nodes } = useRenderer({ components })
+<Renderer nodes={nodes} components={components} />
+```
+
+Keep the list at module level so it is the same array on every render.
+
+### Override built-in components
+
+Pass a built-in's name to `component()` to restyle it:
+
+```tsx
+const components = [
+  component('button', MyButton),     // swap just the button
+  component('card', MyShadcnCard),   // use your shadcn card
+]
+
+<Renderer nodes={nodes} components={components} />
 ```
 
 ### Tailwind / className support
@@ -218,7 +253,6 @@ Pass per-component classes via `classNames`:
 ```tsx
 <Renderer
   nodes={nodes}
-  components={defaultComponents}
   classNames={{
     button: 'bg-blue-500 hover:bg-blue-600 text-white rounded-lg px-4 py-2',
     card: 'border border-gray-200 rounded-xl p-6 shadow-sm',
@@ -231,17 +265,18 @@ Pass per-component classes via `classNames`:
 
 ```tsx
 import { buttonEvent } from '@mdocui/core'
+import { component } from '@mdocui/react'
 
-const shadcnComponents = {
-  button: ({ props, onAction }) => (
-    <Button onClick={() => onAction(buttonEvent(props, props.action, props.label))}>
-      {props.label}
+const shadcnComponents = [
+  component('button', ({ props, onAction }) => (
+    <Button onClick={() => onAction(buttonEvent(props, String(props.action), String(props.label)))}>
+      {String(props.label)}
     </Button>
-  ),
-  card: ({ props, children }) => (
-    <Card><CardHeader>{props.title}</CardHeader><CardContent>{children}</CardContent></Card>
-  ),
-}
+  )),
+  component('card', ({ props, children }) => (
+    <Card><CardHeader>{String(props.title)}</CardHeader><CardContent>{children}</CardContent></Card>
+  )),
+]
 
 <Renderer nodes={nodes} components={shadcnComponents} />
 ```

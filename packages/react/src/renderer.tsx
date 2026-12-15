@@ -1,18 +1,19 @@
-import type { ASTNode, ComponentNode, ComponentRegistry, ParseMeta, ProseNode } from '@mdocui/core'
-import { groupButtons } from '@mdocui/core'
+import type { ASTNode, ComponentNode, ParseMeta, ProseNode } from '@mdocui/core'
+import { createRegistry, groupButtons } from '@mdocui/core'
 import React, { useMemo } from 'react'
 import { AnimateIn } from './animations'
-import type { ActionHandler, ComponentErrorEvent, ComponentMap, RendererContext } from './context'
+import type { MdocComponent } from './component'
+import type { ActionHandler, ComponentErrorEvent, RendererContext } from './context'
 import { MdocUIProvider } from './context'
-import { createDefaultRegistry, defaultComponents } from './defaults'
+import { defaultComponents } from './defaults'
 import { MdocUIErrorBoundary } from './error-boundary'
 import { SimpleMarkdown } from './prose'
 import { ComponentShimmer } from './shimmer'
 
 export interface RendererProps {
 	nodes: ASTNode[]
-	components?: ComponentMap
-	registry?: ComponentRegistry
+	/** Your components, from component(); one with a built-in's name replaces it. */
+	components?: readonly MdocComponent[]
 	onAction?: ActionHandler
 	onError?: (event: ComponentErrorEvent) => void
 	isStreaming?: boolean
@@ -26,7 +27,6 @@ export interface RendererProps {
 export function Renderer({
 	nodes,
 	components,
-	registry,
 	onAction = noop,
 	onError,
 	isStreaming = false,
@@ -36,8 +36,17 @@ export function Renderer({
 	renderPendingComponent,
 	classNames,
 }: RendererProps) {
-	const merged = useMemo<ComponentMap>(
-		() => (components ? { ...defaultComponents, ...components } : defaultComponents),
+	const [merged, registry] = useMemo(
+		() =>
+			components?.length
+				? [
+						{
+							...defaultComponents,
+							...Object.fromEntries(components.map((c) => [c.definition.name, c.render])),
+						},
+						createRegistry(components),
+					]
+				: [defaultComponents, defaultRegistry],
 		[components],
 	)
 
@@ -64,8 +73,8 @@ export function Renderer({
 	// Open components in nodes render themselves, so only fall back when there are none.
 	// Inside a component that waits to complete, its own placeholder already covers the rest.
 	const hasOpen = nodes.some((n) => n.type === 'component' && n.open)
-	const reg = registry ?? defaultRegistry
-	const insideComplete = hasOpen && !!meta?.openTags?.some((t) => reg.whileOpen(t) === 'complete')
+	const insideComplete =
+		hasOpen && !!meta?.openTags?.some((t) => registry.whileOpen(t) === 'complete')
 	const pendingLabel = insideComplete
 		? undefined
 		: (meta?.pendingTag ?? (hasOpen ? undefined : meta?.openTags?.[meta.openTags.length - 1]))
@@ -138,7 +147,7 @@ function renderComponentNode(
 	const Component = ctx.components[node.name]
 	if (!Component) return null
 
-	if (node.open && (ctx.registry ?? defaultRegistry).whileOpen(node.name) === 'complete') {
+	if (node.open && ctx.registry.whileOpen(node.name) === 'complete') {
 		if (ctx.renderPendingComponent === null) return null
 		return (
 			<React.Fragment key={key}>
@@ -151,7 +160,7 @@ function renderComponentNode(
 		)
 	}
 
-	if (ctx.registry && !ctx.isStreaming && ctx.registry.has(node.name)) {
+	if (!ctx.isStreaming && ctx.registry.has(node.name)) {
 		const validation = ctx.registry.validate(node.name, node.props)
 		if (!validation.valid) {
 			console.warn(`[mdocui] <${node.name}> invalid props:`, validation.errors.join(', '))
@@ -193,4 +202,4 @@ function renderComponentNode(
 
 function noop() {}
 
-const defaultRegistry = createDefaultRegistry()
+const defaultRegistry = createRegistry()

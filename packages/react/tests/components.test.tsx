@@ -1,18 +1,10 @@
 import type { ActionEvent, ASTNode } from '@mdocui/core'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { defaultComponents } from '../src/defaults'
 import { Renderer } from '../src/renderer'
 
 function renderNodes(nodes: ASTNode[], onAction = vi.fn(), isStreaming = false) {
-	return render(
-		<Renderer
-			nodes={nodes}
-			components={defaultComponents}
-			onAction={onAction}
-			isStreaming={isStreaming}
-		/>,
-	)
+	return render(<Renderer nodes={nodes} onAction={onAction} isStreaming={isStreaming} />)
 }
 
 function componentNode(

@@ -1,9 +1,11 @@
 import type { ASTNode, ParseMeta } from '@mdocui/core'
-import { type ComponentRegistry, StreamingParser } from '@mdocui/core'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { createRegistry, StreamingParser } from '@mdocui/core'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { MdocComponent } from './component'
 
 export interface UseRendererOptions {
-	registry: ComponentRegistry
+	/** Your components, from component(), so their tags are recognized. */
+	components?: readonly MdocComponent[]
 }
 
 export interface ReplaceContentOptions {
@@ -25,8 +27,9 @@ export interface UseRendererReturn {
 	reset: () => void
 }
 
-export function useRenderer({ registry }: UseRendererOptions): UseRendererReturn {
+export function useRenderer({ components }: UseRendererOptions = {}): UseRendererReturn {
 	const parserRef = useRef<StreamingParser | null>(null)
+	const registry = useMemo(() => createRegistry(components), [components])
 	const registryRef = useRef(registry)
 	// NOTE: registry is captured once at parser creation time. If registry changes
 	// after the first push(), call reset() first to pick up the new tag definitions.

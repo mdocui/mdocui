@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
+import { createRegistry } from '../src/create-registry'
 import {
 	allDefinitions,
 	button,
@@ -268,5 +269,34 @@ describe('defineComponent', () => {
 			props: z.object({ n: z.number(), note: z.string().optional() }),
 		})
 		expectTypeOf<PropsOf<typeof def>>().toEqualTypeOf<{ n: number; note?: string | undefined }>()
+	})
+})
+
+describe('createRegistry', () => {
+	const weather = defineComponent({
+		name: 'weather',
+		description: 'City weather',
+		props: z.object({ city: z.string() }),
+		children: 'none',
+	})
+
+	it('has the built-ins plus the given definitions', () => {
+		const reg = createRegistry([weather])
+		expect(reg.has('weather')).toBe(true)
+		expect(reg.has('callout')).toBe(true)
+	})
+
+	it('accepts components that carry a definition', () => {
+		expect(createRegistry([{ definition: weather }]).has('weather')).toBe(true)
+	})
+
+	it('a definition with a built-in name replaces it', () => {
+		const myStat = defineComponent({
+			name: 'stat',
+			description: 'Mine',
+			props: z.object({}),
+			children: 'none',
+		})
+		expect(createRegistry([myStat]).get('stat')?.description).toBe('Mine')
 	})
 })
