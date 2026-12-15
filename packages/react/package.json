@@ -1,7 +1,7 @@
 {
 	"name": "@mdocui/react",
 	"version": "0.8.1",
-	"description": "React adapter for mdocUI — Renderer, useRenderer hook, default generative UI components",
+	"description": "React adapter for mdocUI \u2014 Renderer, useRenderer hook, default generative UI components",
 	"type": "module",
 	"main": "./dist/index.cjs",
 	"module": "./dist/index.js",
@@ -25,7 +25,8 @@
 		"build": "tsup",
 		"test": "vitest run",
 		"test:watch": "vitest",
-		"clean": "rm -rf dist"
+		"clean": "rm -rf dist",
+		"typecheck": "tsc --noEmit -p tsconfig.test.json"
 	},
 	"dependencies": {
 		"@mdocui/core": "workspace:*"

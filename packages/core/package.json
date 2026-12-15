@@ -25,7 +25,8 @@
 		"build": "tsup",
 		"test": "vitest run",
 		"test:watch": "vitest",
-		"clean": "rm -rf dist"
+		"clean": "rm -rf dist",
+		"typecheck": "tsc --noEmit -p tsconfig.test.json"
 	},
 	"dependencies": {
 		"zod": "catalog:"

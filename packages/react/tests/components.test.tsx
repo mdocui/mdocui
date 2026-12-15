@@ -288,7 +288,7 @@ describe('Interactive components', () => {
 
 		expect(handler).toHaveBeenCalledOnce()
 		const event: ActionEvent = handler.mock.calls[0][0]
-		expect(event.type).toBe('form_submit')
+		if (event.type !== 'form_submit') throw new Error(`expected form_submit, got ${event.type}`)
 		expect(event.formName).toBe('contact')
 		expect(event.formState).toHaveProperty('username')
 	})
@@ -310,7 +310,7 @@ describe('Interactive components', () => {
 
 		expect(handler).toHaveBeenCalledOnce()
 		const event: ActionEvent = handler.mock.calls[0][0]
-		expect(event.type).toBe('form_submit')
+		if (event.type !== 'form_submit') throw new Error(`expected form_submit, got ${event.type}`)
 		expect(event.formState).toEqual({ q: 'hi' })
 	})
 

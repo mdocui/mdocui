@@ -1,7 +1,7 @@
 {
 	"name": "@mdocui/cli",
 	"version": "0.8.1",
-	"description": "CLI for mdocUI — scaffold, generate system prompts, preview",
+	"description": "CLI for mdocUI \u2014 scaffold, generate system prompts, preview",
 	"type": "module",
 	"bin": {
 		"mdocui": "./dist/index.js"
@@ -20,7 +20,8 @@
 	"scripts": {
 		"build": "tsup",
 		"test": "vitest run",
-		"clean": "rm -rf dist"
+		"clean": "rm -rf dist",
+		"typecheck": "tsc --noEmit -p tsconfig.test.json"
 	},
 	"dependencies": {
 		"@mdocui/core": "workspace:*",

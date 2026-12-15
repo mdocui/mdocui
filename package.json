@@ -5,6 +5,7 @@
   "scripts": {
     "build": "turbo build",
     "test": "turbo test",
+    "typecheck": "turbo typecheck",
     "lint": "biome check packages/",
     "lint:fix": "biome check --write packages/",
     "clean": "turbo clean",
