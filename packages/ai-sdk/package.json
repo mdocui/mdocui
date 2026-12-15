@@ -1,6 +1,6 @@
 {
 	"name": "@mdocui/ai-sdk",
-	"version": "0.8.1",
+	"version": "0.9.0-rc.0",
 	"description": "Vercel AI SDK adapter for mdocUI: render useChat messages as generative UI",
 	"type": "module",
 	"main": "./dist/index.js",

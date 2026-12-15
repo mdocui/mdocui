@@ -1,6 +1,6 @@
 {
 	"name": "@mdocui/ag-ui",
-	"version": "0.8.1",
+	"version": "0.9.0-rc.0",
 	"description": "Stream AG-UI agent events into mdocUI renderers",
 	"type": "module",
 	"main": "./dist/index.cjs",
