@@ -6,6 +6,10 @@ import type { MdocComponent } from './component'
 export interface UseRendererOptions {
 	/** Your components, from component(), so their tags are recognized. */
 	components?: readonly MdocComponent[]
+	/** Content to show from the first render, so it is in server-rendered HTML too. */
+	initialContent?: string
+	/** Treat initialContent as still streaming, so later replaceContent calls append to it. */
+	initialStreaming?: boolean
 }
 
 export interface ReplaceContentOptions {
@@ -27,23 +31,49 @@ export interface UseRendererReturn {
 	reset: () => void
 }
 
-export function useRenderer({ components }: UseRendererOptions = {}): UseRendererReturn {
-	const parserRef = useRef<StreamingParser | null>(null)
+export function useRenderer({
+	components,
+	initialContent,
+	initialStreaming = false,
+}: UseRendererOptions = {}): UseRendererReturn {
 	const registry = useMemo(() => createRegistry(components), [components])
+	// Parsed once during the first render; effects never run on the server.
+	const [seed] = useState(() => {
+		if (!initialContent) return null
+		const parser = new StreamingParser({ knownTags: registry.knownTags() })
+		parser.write(initialContent)
+		if (!initialStreaming) parser.flush()
+		return {
+			parser,
+			nodes: initialStreaming ? parser.getSnapshot() : [...parser.getNodes()],
+			meta: parser.getMeta(),
+		}
+	})
+	const parserRef = useRef<StreamingParser | null>(seed?.parser ?? null)
 	const registryRef = useRef(registry)
 	// NOTE: registry is captured once at parser creation time. If registry changes
 	// after the first push(), call reset() first to pick up the new tag definitions.
 	registryRef.current = registry
 
-	const streamingRef = useRef(false)
+	const streamingRef = useRef(seed !== null && initialStreaming)
 	// Text the parser holds from replaceContent, while it can still be appended to.
-	const streamedTextRef = useRef<string | null>(null)
+	const streamedTextRef = useRef<string | null>(
+		seed && initialStreaming ? (initialContent ?? null) : null,
+	)
+	// The last replaceContent input, so an identical call does no work.
+	const lastContentRef = useRef<{ content: string; streaming: boolean } | null>(
+		seed && initialContent !== undefined
+			? { content: initialContent, streaming: initialStreaming }
+			: null,
+	)
 	const doneRef = useRef(false)
 	const rafRef = useRef<number | null>(null)
 
-	const [nodes, setNodes] = useState<ASTNode[]>([])
-	const [meta, setMeta] = useState<ParseMeta>({ errors: [], nodeCount: 0, isComplete: true })
-	const [isStreaming, setIsStreaming] = useState(false)
+	const [nodes, setNodes] = useState<ASTNode[]>(seed?.nodes ?? [])
+	const [meta, setMeta] = useState<ParseMeta>(
+		seed?.meta ?? { errors: [], nodeCount: 0, isComplete: true },
+	)
+	const [isStreaming, setIsStreaming] = useState(seed !== null && initialStreaming)
 
 	const getParser = useCallback(() => {
 		if (!parserRef.current) {
@@ -58,6 +88,7 @@ export function useRenderer({ components }: UseRendererOptions = {}): UseRendere
 		(chunk: string) => {
 			if (doneRef.current) return
 			streamedTextRef.current = null
+			lastContentRef.current = null
 			if (!streamingRef.current) {
 				streamingRef.current = true
 				setIsStreaming(true)
@@ -88,6 +119,7 @@ export function useRenderer({ components }: UseRendererOptions = {}): UseRendere
 		const parser = getParser()
 		parser.flush()
 		streamedTextRef.current = null
+		lastContentRef.current = null
 		setNodes([...parser.getNodes()])
 		setMeta(parser.getMeta())
 		streamingRef.current = false
@@ -97,6 +129,10 @@ export function useRenderer({ components }: UseRendererOptions = {}): UseRendere
 
 	const replaceContent = useCallback(
 		(content: string, options?: ReplaceContentOptions) => {
+			const streaming = options?.streaming === true
+			const last = lastContentRef.current
+			if (!doneRef.current && last?.content === content && last.streaming === streaming) return
+			lastContentRef.current = { content, streaming }
 			if (rafRef.current !== null) {
 				cancelAnimationFrame(rafRef.current)
 				rafRef.current = null
@@ -136,6 +172,7 @@ export function useRenderer({ components }: UseRendererOptions = {}): UseRendere
 		}
 		doneRef.current = false
 		streamedTextRef.current = null
+		lastContentRef.current = null
 		parserRef.current?.reset()
 		parserRef.current = null
 		setNodes([])

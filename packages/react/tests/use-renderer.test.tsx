@@ -1,6 +1,8 @@
 import { StreamingParser } from '@mdocui/core'
 import { act, renderHook } from '@testing-library/react'
+import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Renderer } from '../src/renderer'
 import { useRenderer } from '../src/use-renderer'
 
 describe('useRenderer', () => {
@@ -219,5 +221,28 @@ describe('replaceContent with growing text', () => {
 		act(() => result.current.replaceContent('A {% stat label="R" value="1" /%}'))
 		expect(result.current.isStreaming).toBe(false)
 		expect(result.current.nodes.some((n) => n.type === 'component' && n.name === 'stat')).toBe(true)
+	})
+})
+
+describe('initial content', () => {
+	it('renders initial content on the first render, including on the server', () => {
+		function View() {
+			const r = useRenderer({ initialContent: 'Hello {% stat label="A" value="1" /%}' })
+			return <Renderer nodes={r.nodes} meta={r.meta} isStreaming={r.isStreaming} />
+		}
+		const html = renderToString(<View />)
+		expect(html).toContain('Hello')
+		expect(html).toContain('data-mdocui-stat')
+	})
+
+	it('streaming initial content shows open components and keeps appending', () => {
+		const write = vi.spyOn(StreamingParser.prototype, 'write')
+		const { result } = renderHook(() =>
+			useRenderer({ initialContent: '{% card title="C" %}one', initialStreaming: true }),
+		)
+		expect(result.current.isStreaming).toBe(true)
+		expect(result.current.nodes[0]).toMatchObject({ name: 'card', open: true })
+		act(() => result.current.replaceContent('{% card title="C" %}one two', { streaming: true }))
+		expect(write.mock.calls.map((c) => c[0])).toEqual(['{% card title="C" %}one', ' two'])
 	})
 })

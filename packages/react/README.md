@@ -56,6 +56,8 @@ const { nodes, meta, isStreaming, push, done, reset } = useRenderer({ components
 | Option | Type | Description |
 |--------|------|-------------|
 | `components` | `MdocComponent[]` | Your components from `component()`, so their tags are recognized. Built-ins are always included. Optional. |
+| `initialContent` | `string` | Content shown from the first render, so it is in server-rendered HTML and hydrates cleanly. Optional. |
+| `initialStreaming` | `boolean` | Treat `initialContent` as still streaming, so later `replaceContent(..., { streaming: true })` calls only parse the new text. Optional. |
 
 ### Return value (`UseRendererReturn`)
 
