@@ -1,10 +1,14 @@
 import type { ActionEvent } from '@mdocui/core'
 import { buttonGroup as buttonGroupSpec } from '@mdocui/core'
-import { useId, useState } from 'react'
+import { createContext, useContext, useId, useState } from 'react'
 import type { ComponentProps } from '../context'
 import { renderVNode } from '../render-vnode'
 
+// Lets a button know it sits inside a form, so it submits the form instead of acting alone.
+const InFormContext = createContext(false)
+
 export function Button({ props, className, onAction, isStreaming }: ComponentProps) {
+	const inForm = useContext(InFormContext)
 	const action = props.action as string
 	const label = props.label as string
 	const variant = (props.variant as string) ?? 'primary'
@@ -15,7 +19,7 @@ export function Button({ props, className, onAction, isStreaming }: ComponentPro
 	const isDisabled = isStreaming || disabled || clicked
 
 	const handleClick = () => {
-		if (isDisabled) return
+		if (isDisabled || inForm) return
 		const knownKeys = new Set(['action', 'label', 'disabled', 'variant'])
 		const rest = Object.fromEntries(Object.entries(props).filter(([k]) => !knownKeys.has(k)))
 		const event: ActionEvent = {
@@ -31,7 +35,7 @@ export function Button({ props, className, onAction, isStreaming }: ComponentPro
 
 	return (
 		<button
-			type="button"
+			type={inForm ? 'submit' : 'button'}
 			className={className}
 			data-mdocui-button
 			data-variant={variant}
@@ -331,6 +335,8 @@ export function Form({ props, className, children, onAction, isStreaming }: Comp
 
 	const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault()
+		// A nested form must not submit its parent too.
+		e.stopPropagation()
 		if (isStreaming || submitted) return
 
 		const formData = new FormData(e.currentTarget)
@@ -389,7 +395,7 @@ export function Form({ props, className, children, onAction, isStreaming }: Comp
 			onSubmit={handleSubmit}
 			style={themed ? undefined : { display: 'flex', flexDirection: 'column', gap: '12px' }}
 		>
-			{children}
+			<InFormContext.Provider value={true}>{children}</InFormContext.Provider>
 		</form>
 	)
 }

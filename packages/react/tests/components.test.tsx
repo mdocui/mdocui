@@ -301,6 +301,27 @@ describe('Interactive components', () => {
 		expect(event.formState).toHaveProperty('username')
 	})
 
+	it('clicking a button inside a form fires one form_submit with the form state', () => {
+		const handler = vi.fn()
+		renderNodes(
+			[
+				componentNode('form', { name: 'f' }, [
+					componentNode('input', { name: 'q', placeholder: 'Query' }),
+					componentNode('button', { action: 'go', label: 'Go' }),
+				]),
+			],
+			handler,
+		)
+
+		fireEvent.change(screen.getByPlaceholderText('Query'), { target: { value: 'hi' } })
+		fireEvent.click(screen.getByText('Go'))
+
+		expect(handler).toHaveBeenCalledOnce()
+		const event: ActionEvent = handler.mock.calls[0][0]
+		expect(event.type).toBe('form_submit')
+		expect(event.formState).toEqual({ q: 'hi' })
+	})
+
 	it('blocks form submit during streaming', () => {
 		const handler = vi.fn()
 		renderNodes(

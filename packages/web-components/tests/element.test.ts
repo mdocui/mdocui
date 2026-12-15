@@ -191,6 +191,45 @@ describe('actions', () => {
 		document.removeEventListener(ACTION_EVENT, seen)
 	})
 
+	it('clicking a button inside a form fires one form_submit with the form state', () => {
+		const el = create()
+		el.markup =
+			'{% form name="f" %}{% input name="q" label="Q" /%}{% button label="Go" action="go" /%}{% /form %}'
+		const events: CustomEvent[] = []
+		el.addEventListener(ACTION_EVENT, (e) => events.push(e as CustomEvent))
+		const input = el.querySelector('input') as HTMLInputElement
+		input.value = 'hi'
+		;(el.querySelector('button') as HTMLButtonElement).click()
+
+		expect(events).toHaveLength(1)
+		expect(events[0].detail.type).toBe('form_submit')
+		expect(events[0].detail.formState).toEqual({ q: 'hi' })
+	})
+
+	it('a standalone button inside a host page form still emits button_click', () => {
+		const host = document.createElement('form')
+		const onHostSubmit = vi.fn((e: Event) => e.preventDefault())
+		host.addEventListener('submit', onHostSubmit)
+		const el = document.createElement('mdoc-ui') as MdocUIElement
+		host.appendChild(el)
+		document.body.appendChild(host)
+		el.markup = '{% button label="Go" action="go" /%}'
+		const events: CustomEvent[] = []
+		el.addEventListener(ACTION_EVENT, (e) => events.push(e as CustomEvent))
+		;(el.querySelector('button') as HTMLButtonElement).click()
+
+		expect(onHostSubmit).not.toHaveBeenCalled()
+		expect(events.map((e) => e.detail.type)).toEqual(['button_click'])
+		host.remove()
+	})
+
+	it('buttons in an mdocUI form are real submit buttons', () => {
+		const el = create()
+		el.markup =
+			'{% form name="f" %}{% input name="q" label="Q" /%}{% button label="Go" action="go" /%}{% /form %}'
+		expect((el.querySelector('button') as HTMLButtonElement).type).toBe('submit')
+	})
+
 	it('emits form state on submit', () => {
 		const el = create()
 		el.markup = '{% form name="f" %}{% input name="email" label="Email" /%}{% /form %}'

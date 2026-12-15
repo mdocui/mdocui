@@ -96,6 +96,8 @@ export function button({ props, className, isStreaming, emit }: InteractiveArgs)
 
 	el.addEventListener('click', () => {
 		if (el.disabled) return
+		// A submit button's click submits its form, which emits the event.
+		if (el.type === 'submit') return
 		const known = new Set(['action', 'label', 'disabled', 'variant'])
 		const rest = Object.fromEntries(Object.entries(props).filter(([k]) => !known.has(k)))
 		emit({
@@ -365,10 +367,15 @@ export function form({ props, className, isStreaming, emit, slot }: InteractiveA
 		el.style.gap = '12px'
 	}
 	append(el, slot)
+	// This form's own buttons submit it (also gives Enter-to-submit); nested forms keep theirs.
+	for (const b of el.querySelectorAll<HTMLButtonElement>('button[data-mdocui-button]')) {
+		if (b.closest('form') === el) b.type = 'submit'
+	}
 
 	let submitted = false
 	el.addEventListener('submit', (e) => {
 		e.preventDefault()
+		e.stopPropagation()
 		if (isStreaming() || submitted) return
 
 		const data = new FormData(el)
