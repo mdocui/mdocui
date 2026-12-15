@@ -24,6 +24,9 @@ export interface RendererProps {
 	classNames?: Record<string, string>
 }
 
+// Each finished node is validated once, not on every re-render.
+const warnedNodes = new WeakSet<ASTNode>()
+
 export function Renderer({
 	nodes,
 	components,
@@ -160,7 +163,8 @@ function renderComponentNode(
 		)
 	}
 
-	if (!ctx.isStreaming && ctx.registry.has(node.name)) {
+	if (!ctx.isStreaming && ctx.registry.has(node.name) && !warnedNodes.has(node)) {
+		warnedNodes.add(node)
 		const validation = ctx.registry.validate(node.name, node.props)
 		if (!validation.valid) {
 			console.warn(`[mdocui] <${node.name}> invalid props:`, validation.errors.join(', '))

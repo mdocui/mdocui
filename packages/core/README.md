@@ -134,7 +134,7 @@ const result = registry.validate('alert', { severity: 'info' })
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `coerce` | `boolean` | `true` | When validation fails, fall back to raw props instead of rejecting. Built-in definitions use `z.coerce.*` and case-insensitive enums, so most LLM output validates. Set to `false` to reject invalid props. |
+| `coerce` | `boolean` | `true` | When validation fails, still report the errors but return the raw props, so the component can render with them. Built-in definitions use `z.coerce.*` and case-insensitive enums, so most LLM output validates. Set to `false` to reject invalid props. |
 
 ---
 
@@ -387,6 +387,8 @@ interface ValidationResult {
   props?: Record<string, unknown>
 }
 ```
+
+`props` is the parsed props when `valid` is true. When it is false and `coerce` is on, `props` is the raw props and `errors` says what was wrong.
 
 ---
 

@@ -25,10 +25,8 @@ export interface EventObservable {
  * Takes an async iterable of events or an Observable such as agent.run(input). Resolves when
  * the stream ends; on RUN_ERROR or a stream error, marks every open message done and rejects.
  */
-export function connectAgUi(
-	events: AsyncIterable<BaseEvent> | EventObservable,
-	sinkFor: (messageId: string) => RendererSink,
-): Promise<void> {
+// Routes events to one sink per assistant message. handle() throws on RUN_ERROR.
+function createRouter(sinkFor: (messageId: string) => RendererSink) {
 	const open = new Map<string, RendererSink>()
 	// The message that TEXT_MESSAGE_CHUNK events without an id continue.
 	let chunkId: string | undefined
@@ -84,6 +82,15 @@ export function connectAgUi(
 		}
 	}
 
+	return { handle, finishAll }
+}
+
+export function connectAgUi(
+	events: AsyncIterable<BaseEvent> | EventObservable,
+	sinkFor: (messageId: string) => RendererSink,
+): Promise<void> {
+	const { handle, finishAll } = createRouter(sinkFor)
+
 	if (Symbol.asyncIterator in events) {
 		return (async () => {
 			try {
@@ -130,6 +137,30 @@ export function connectAgUi(
 		}
 		if (stopNow) subscription.unsubscribe()
 	})
+}
+
+/**
+ * An AgentSubscriber for agent.runAgent(params, subscriber): renders the run's assistant
+ * messages, and lets the agent keep its own message history and error handling.
+ */
+export function agUiSubscriber(sinkFor: (messageId: string) => RendererSink) {
+	const { handle, finishAll } = createRouter(sinkFor)
+	return {
+		onEvent({ event }: { event: BaseEvent }): void {
+			try {
+				handle(event)
+			} catch {
+				// RUN_ERROR: runAgent() rejects with it; here the open messages only need closing.
+				finishAll()
+			}
+		},
+		onRunFailed(): void {
+			finishAll()
+		},
+		onRunFinalized(): void {
+			finishAll()
+		},
+	}
 }
 
 /** Turns a send action into the user message to add to the agent, or null for other actions. */

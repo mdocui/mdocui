@@ -536,3 +536,26 @@ describe('component() with a built-in name', () => {
 		expect(() => component('nope', () => null)).toThrow(/nope/)
 	})
 })
+
+describe('prop validation warnings', () => {
+	const chartWithoutProps = (): ASTNode[] => [
+		{ type: 'component', name: 'chart', props: {}, children: [], selfClosing: true },
+	]
+
+	it('warns once about invalid props after streaming, with the default registry', () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+		const nodes = chartWithoutProps()
+		const { rerender } = render(<Renderer nodes={nodes} />)
+		rerender(<Renderer nodes={nodes} />)
+		const calls = warn.mock.calls.filter((c) => String(c[0]).includes('<chart> invalid props'))
+		expect(calls).toHaveLength(1)
+		warn.mockRestore()
+	})
+
+	it('does not warn while streaming', () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+		render(<Renderer nodes={chartWithoutProps()} isStreaming />)
+		expect(warn.mock.calls.some((c) => String(c[0]).includes('invalid props'))).toBe(false)
+		warn.mockRestore()
+	})
+})

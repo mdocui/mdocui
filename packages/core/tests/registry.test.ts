@@ -213,9 +213,10 @@ describe('Registry coerce mode', () => {
 		const reg = new ComponentRegistry({ coerce: true })
 		reg.register(buttonDef)
 
-		// Completely invalid props — coerce mode returns raw props
+		// Invalid props are still reported, and the raw props come back to render with
 		const result = reg.validate('button', { action: 123, label: 456, extra: 'field' })
-		expect(result.valid).toBe(true)
+		expect(result.valid).toBe(false)
+		expect(result.errors.length).toBeGreaterThan(0)
 		expect(result.props).toEqual({ action: 123, label: 456, extra: 'field' })
 	})
 
@@ -233,7 +234,7 @@ describe('Registry coerce mode', () => {
 		reg.register(buttonDef)
 
 		const result = reg.validate('button', { action: 123 })
-		expect(result.valid).toBe(true)
+		expect(result.valid).toBe(false)
 		expect(result.props).toEqual({ action: 123 })
 	})
 

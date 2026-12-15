@@ -75,16 +75,10 @@ export class ComponentRegistry {
 			return { valid: true, errors: [], props: result.data as Record<string, unknown> }
 		}
 
-		// In coerce mode, fall back to raw props instead of rejecting
-		if (this.coerce) {
-			return { valid: true, errors: [], props }
-		}
-
-		return {
-			valid: false,
-			errors: result.error.issues.map(
-				(issue: z.ZodIssue) => `${issue.path.join('.')}: ${issue.message}`,
-			),
-		}
+		const errors = result.error.issues.map(
+			(issue: z.ZodIssue) => `${issue.path.join('.')}: ${issue.message}`,
+		)
+		// In coerce mode the errors are still reported, with the raw props to render with
+		return this.coerce ? { valid: false, errors, props } : { valid: false, errors }
 	}
 }

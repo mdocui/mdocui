@@ -1,6 +1,6 @@
 import { type BaseEvent, EventType } from '@ag-ui/core'
 import { describe, expect, it } from 'vitest'
-import { connectAgUi, type RendererSink, sendAction } from '../src'
+import { agUiSubscriber, connectAgUi, type RendererSink, sendAction } from '../src'
 
 function recorder() {
 	const log: string[] = []
@@ -200,6 +200,36 @@ describe('connectAgUi', () => {
 			sinkFor,
 		)
 		expect(log).toEqual([])
+	})
+})
+
+describe('agUiSubscriber', () => {
+	it('routes the events of agent.runAgent() to sinks', () => {
+		const { log, sinkFor } = recorder()
+		const subscriber = agUiSubscriber(sinkFor)
+		for (const event of [start('a'), content('a', 'x'), end('a')]) subscriber.onEvent({ event })
+		expect(log).toEqual(['a reset', 'a push x', 'a done'])
+	})
+
+	it('marks open messages done when the run fails or ends', () => {
+		const { log, sinkFor } = recorder()
+		const subscriber = agUiSubscriber(sinkFor)
+		subscriber.onEvent({ event: start('a') })
+		subscriber.onRunFailed()
+		expect(log).toEqual(['a reset', 'a done'])
+		subscriber.onEvent({ event: start('b') })
+		subscriber.onRunFinalized()
+		expect(log.at(-1)).toBe('b done')
+	})
+
+	it('does not throw on RUN_ERROR, which the agent reports itself', () => {
+		const { log, sinkFor } = recorder()
+		const subscriber = agUiSubscriber(sinkFor)
+		subscriber.onEvent({ event: start('a') })
+		expect(() =>
+			subscriber.onEvent({ event: { type: EventType.RUN_ERROR, message: 'boom' } as BaseEvent }),
+		).not.toThrow()
+		expect(log.at(-1)).toBe('a done')
 	})
 })
 
