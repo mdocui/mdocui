@@ -103,9 +103,6 @@ export function button({ props, className, isStreaming, emit }: InteractiveArgs)
 		sync()
 	})
 
-	// The model writes a send button's message, so show it before the user posts it.
-	const preview = buttonEvent(props, action, label)
-	if (preview.type === 'send' && preview.text !== label) el.title = preview.text
 	el.appendChild(document.createTextNode(label))
 	return el
 }
@@ -365,7 +362,6 @@ export function form({ props, className, isStreaming, emit, slot }: InteractiveA
 	for (const b of el.querySelectorAll<HTMLButtonElement>('button[data-mdocui-button]')) {
 		if (b.closest('form') !== el) continue
 		b.type = 'submit'
-		b.removeAttribute('title')
 	}
 
 	let submitted = false

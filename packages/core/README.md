@@ -340,7 +340,7 @@ interface ComponentDefinition<S extends z.core.$ZodShape = z.core.$ZodShape> {
 
 ### `ActionEvent`
 
-Fired by interactive components in the renderer layer. Narrow on `type` to read its fields. A button with `action="send"` fires `send`, with its `message` prop as `text` (or its label when there is none). The model writes `text`, not the user: the renderers show it as the button's tooltip when it differs from the label, and your app should treat it like any other model output.
+Fired by interactive components in the renderer layer. Narrow on `type` to read its fields. A button with `action="send"` fires `send` with its label as `text`, so the user only ever posts what the button shows.
 
 ```ts
 type ActionEvent =

@@ -1,6 +1,6 @@
 import type { ActionEvent } from './types'
 
-const BUTTON_KEYS = new Set(['action', 'label', 'disabled', 'variant', 'message'])
+const BUTTON_KEYS = new Set(['action', 'label', 'disabled', 'variant'])
 
 /** The event a button click reports: `send` for action="send", otherwise `button_click`. */
 export function buttonEvent(
@@ -8,10 +8,8 @@ export function buttonEvent(
 	action: string,
 	label: string,
 ): ActionEvent {
-	if (action === 'send') {
-		const message = props.message
-		return { type: 'send', text: typeof message === 'string' && message ? message : label }
-	}
+	// A send button posts its own label, so the user only ever sends what they can see.
+	if (action === 'send') return { type: 'send', text: label }
 	const rest = Object.fromEntries(Object.entries(props).filter(([k]) => !BUTTON_KEYS.has(k)))
 	return {
 		type: 'button_click',

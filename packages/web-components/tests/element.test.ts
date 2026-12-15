@@ -548,37 +548,25 @@ describe('typed action events', () => {
 		return events
 	}
 
-	it('send button emits send with its message', () => {
-		const events = capture('{% button action="send" label="Ask" message="Show Q4" /%}', (el) =>
+	it('send button posts its label', () => {
+		const events = capture('{% button action="send" label="Show Q4" /%}', (el) =>
 			el.querySelector('button')?.click(),
 		)
 		expect(events).toEqual([{ type: 'send', text: 'Show Q4' }])
 	})
 
-	it('send button shows the text it will post as its tooltip', () => {
-		const el = create()
-		el.markup = '{% button action="send" label="Ask" message="Show Q4" /%}'
-		expect(el.querySelector('button')?.getAttribute('title')).toBe('Show Q4')
-	})
-
-	it('a send button inside a form gets no tooltip, since it submits the form', () => {
-		const el = create()
-		el.markup =
-			'{% form name="f" %}{% button action="send" label="Go" message="Hidden" /%}{% /form %}'
-		expect(el.querySelector('button')?.hasAttribute('title')).toBe(false)
-	})
-
-	it('other buttons get no tooltip', () => {
-		const el = create()
-		el.markup = '{% button action="export" label="Export" message="x" /%}'
-		expect(el.querySelector('button')?.hasAttribute('title')).toBe(false)
-	})
-
-	it('send falls back to label', () => {
-		const events = capture('{% button action="send" label="Show more" /%}', (el) =>
-			el.querySelector('button')?.click(),
+	it('send button ignores a message prop, so it posts only what the user sees', () => {
+		let title: boolean | undefined
+		const events = capture(
+			'{% button action="send" label="Yes" message="Yes, delete everything" /%}',
+			(el) => {
+				const button = el.querySelector('button')
+				title = button?.hasAttribute('title')
+				button?.click()
+			},
 		)
-		expect(events).toEqual([{ type: 'send', text: 'Show more' }])
+		expect(events).toEqual([{ type: 'send', text: 'Yes' }])
+		expect(title).toBe(false)
 	})
 
 	it('button_click carries action, label and params', () => {

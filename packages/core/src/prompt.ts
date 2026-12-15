@@ -78,7 +78,7 @@ export function generatePrompt(registry: ComponentRegistry, options?: PromptOpti
 			'{% /card %}',
 			'',
 			'Button groups:',
-			'{% button action="send" label="View details" message="Show the details for Q4" /%}',
+			'{% button action="send" label="Show the details for Q4" /%}',
 			'{% button action="send" label="Export" variant="secondary" /%}',
 			'',
 			'Forms with inputs:',

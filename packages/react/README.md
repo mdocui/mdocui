@@ -245,8 +245,7 @@ type ActionEvent =
 function handleAction(event: ActionEvent) {
   switch (event.type) {
     case 'send':
-      // Post event.text as the user's next message. The model wrote it;
-      // the button shows it as a tooltip when it differs from the label.
+      // Post event.text, the button's label, as the user's next message.
       break
     case 'form_submit':
       console.log(event.formName, event.formState)

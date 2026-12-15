@@ -17,10 +17,7 @@ export function Button({ props, className, onAction, isStreaming }: ComponentPro
 	const themed = !!className
 
 	const isDisabled = isStreaming || disabled || clicked
-	// The model writes a send button's message, so show it before the user posts it.
 	const event = buttonEvent(props, action, label)
-	const sendPreview =
-		!inForm && event.type === 'send' && event.text !== label ? event.text : undefined
 
 	const handleClick = () => {
 		if (isDisabled || inForm) return
@@ -36,7 +33,6 @@ export function Button({ props, className, onAction, isStreaming }: ComponentPro
 			data-variant={variant}
 			data-disabled={isDisabled || undefined}
 			disabled={isDisabled}
-			title={sendPreview}
 			onClick={handleClick}
 			style={
 				themed

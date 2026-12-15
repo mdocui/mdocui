@@ -595,39 +595,19 @@ describe('typed action events', () => {
 		return onAction.mock.calls[0][0] as ActionEvent
 	}
 
-	it('send button emits send with its message', () => {
-		expect(click({ action: 'send', label: 'Ask', message: 'Show Q4 by region' })).toEqual({
+	it('send button posts its label', () => {
+		expect(click({ action: 'send', label: 'Show Q4 by region' })).toEqual({
 			type: 'send',
 			text: 'Show Q4 by region',
 		})
 	})
 
-	it('send button shows the text it will post as its tooltip', () => {
-		renderNodes([
-			componentNode('button', { action: 'send', label: 'Ask', message: 'Show Q4 by region' }),
-		])
-		expect(screen.getByRole('button').getAttribute('title')).toBe('Show Q4 by region')
-	})
-
-	it('a send button inside a form gets no tooltip, since it submits the form', () => {
-		renderNodes([
-			componentNode('form', { name: 'f' }, [
-				componentNode('button', { action: 'send', label: 'Go', message: 'Hidden' }),
-			]),
-		])
-		expect(screen.getByRole('button').hasAttribute('title')).toBe(false)
-	})
-
-	it('other buttons get no tooltip', () => {
-		renderNodes([componentNode('button', { action: 'export', label: 'Export', message: 'x' })])
-		expect(screen.getByRole('button').hasAttribute('title')).toBe(false)
-	})
-
-	it('send falls back to label', () => {
-		expect(click({ action: 'send', label: 'Show more' })).toEqual({
+	it('send button ignores a message prop, so it posts only what the user sees', () => {
+		expect(click({ action: 'send', label: 'Yes', message: 'Yes, delete everything' })).toEqual({
 			type: 'send',
-			text: 'Show more',
+			text: 'Yes',
 		})
+		expect(screen.getByRole('button').hasAttribute('title')).toBe(false)
 	})
 
 	it('button_click carries action, label and params', () => {

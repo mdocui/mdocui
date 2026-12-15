@@ -85,9 +85,8 @@ export const button = defineComponent({
 	props: z.looseObject({
 		action: z
 			.string()
-			.describe('Action identifier — "send" posts message (or label) as the next user message'),
+			.describe('Action identifier — "send" posts the label as the next user message'),
 		label: z.string().describe('Button text'),
-		message: z.string().optional().describe('Text to send when action is "send"'),
 		variant: ciEnum(['primary', 'secondary', 'outline', 'ghost'])
 			.optional()
 			.describe('Visual style'),
@@ -362,7 +361,7 @@ export const defaultGroups = [
 		],
 		notes: [
 			'Wrap inputs in a form for state collection',
-			'button action="send" posts its message (or label) as the next user message',
+			'button action="send" posts its label as the next user message, so write the whole request as the label',
 		],
 	},
 	{

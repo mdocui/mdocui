@@ -120,7 +120,7 @@ describe('MdocMessage', () => {
 		const sendMessage = vi.fn()
 		render(
 			<MdocMessage
-				message={msg('{% button action="send" label="More" message="Show Q4" /%}')}
+				message={msg('{% button action="send" label="Show Q4" /%}')}
 				sendMessage={sendMessage}
 			/>,
 		)
