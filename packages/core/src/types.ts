@@ -1,11 +1,17 @@
 import type { z } from 'zod'
 
-export interface ComponentDefinition {
+export interface ComponentDefinition<S extends z.ZodRawShape = z.ZodRawShape> {
 	name: string
 	description: string
-	props: z.ZodObject<z.ZodRawShape>
+	props: z.ZodObject<S>
 	children?: 'none' | 'any' | string[]
 	streaming?: Record<string, boolean>
+	/**
+	 * How a body component renders before its closing tag arrives:
+	 * 'progressive' (default) renders it with the children so far,
+	 * 'complete' shows a placeholder until it closes.
+	 */
+	whileOpen?: 'progressive' | 'complete'
 }
 
 export interface ProseNode {

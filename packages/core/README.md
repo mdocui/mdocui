@@ -101,7 +101,7 @@ Typed store of component definitions. Used to generate the `knownTags` set for t
 import { ComponentRegistry, defineComponent } from '@mdocui/core'
 import { z } from 'zod'
 
-const registry = new ComponentRegistry({ coerce: true }) // LLM-friendly mode
+const registry = new ComponentRegistry()
 
 registry.register(
   defineComponent({
@@ -134,7 +134,7 @@ const result = registry.validate('alert', { severity: 'info' })
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `coerce` | `boolean` | `false` | LLM-friendly mode: when validation fails, fall back to raw props instead of rejecting. Built-in definitions use `z.coerce.*` and case-insensitive enums, so most LLM output validates. The fallback is a safety net for edge cases. |
+| `coerce` | `boolean` | `true` | When validation fails, fall back to raw props instead of rejecting. Built-in definitions use `z.coerce.*` and case-insensitive enums, so most LLM output validates. Set to `false` to reject invalid props. |
 
 ---
 

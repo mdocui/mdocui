@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
 import {
+	allDefinitions,
 	button,
 	callout,
 	chart,
@@ -11,7 +12,7 @@ import {
 	table,
 	tabs,
 } from '../src/definitions'
-import { ComponentRegistry, defineComponent } from '../src/registry'
+import { ComponentRegistry, defineComponent, type PropsOf } from '../src/registry'
 
 const buttonDef = defineComponent({
 	name: 'button',
@@ -79,7 +80,7 @@ describe('ComponentRegistry', () => {
 	})
 
 	it('rejects invalid props', () => {
-		const reg = new ComponentRegistry()
+		const reg = new ComponentRegistry({ coerce: false })
 		reg.register(buttonDef)
 		const result = reg.validate('button', { action: 123 })
 		expect(result.valid).toBe(false)
@@ -226,12 +227,46 @@ describe('Registry coerce mode', () => {
 		expect(result.props).toEqual({ action: 'go', label: 'Click' })
 	})
 
-	it('rejects invalid props when coerce=false (default)', () => {
+	it('falls back to raw props by default', () => {
 		const reg = new ComponentRegistry()
+		reg.register(buttonDef)
+
+		const result = reg.validate('button', { action: 123 })
+		expect(result.valid).toBe(true)
+		expect(result.props).toEqual({ action: 123 })
+	})
+
+	it('rejects invalid props when coerce is false', () => {
+		const reg = new ComponentRegistry({ coerce: false })
 		reg.register(buttonDef)
 
 		const result = reg.validate('button', { action: 123 })
 		expect(result.valid).toBe(false)
 		expect(result.errors.length).toBeGreaterThan(0)
+	})
+})
+
+describe('whileOpen', () => {
+	it('defaults to progressive', () => {
+		const reg = new ComponentRegistry()
+		reg.register(buttonDef)
+		expect(reg.whileOpen('button')).toBe('progressive')
+	})
+
+	it('reads the definition and marks form as complete', () => {
+		const reg = new ComponentRegistry().registerAll(allDefinitions)
+		expect(reg.whileOpen('form')).toBe('complete')
+		expect(reg.whileOpen('card')).toBe('progressive')
+	})
+})
+
+describe('defineComponent', () => {
+	it('infers prop types from the schema', () => {
+		const def = defineComponent({
+			name: 'count',
+			description: 'A number',
+			props: z.object({ n: z.number(), note: z.string().optional() }),
+		})
+		expectTypeOf<PropsOf<typeof def>>().toEqualTypeOf<{ n: number; note?: string | undefined }>()
 	})
 })

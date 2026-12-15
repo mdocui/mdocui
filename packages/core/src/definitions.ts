@@ -193,6 +193,7 @@ export const form = defineComponent({
 		action: z.string().optional().describe('Submit action — defaults to "submit:<name>"'),
 	}),
 	children: ['input', 'textarea', 'select', 'checkbox', 'toggle', 'button'],
+	whileOpen: 'complete',
 })
 
 // ── Data ────────────────────────────────────────────────
