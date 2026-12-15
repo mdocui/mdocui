@@ -1,0 +1,62 @@
+{
+	"name": "@mdocui/ag-ui",
+	"version": "0.8.1",
+	"description": "Stream AG-UI agent events into mdocUI renderers",
+	"type": "module",
+	"main": "./dist/index.cjs",
+	"module": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"import": {
+				"types": "./dist/index.d.ts",
+				"default": "./dist/index.js"
+			},
+			"require": {
+				"types": "./dist/index.d.cts",
+				"default": "./dist/index.cjs"
+			}
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"build": "tsup",
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"clean": "rm -rf dist",
+		"typecheck": "tsc --noEmit -p tsconfig.test.json"
+	},
+	"peerDependencies": {
+		"@ag-ui/core": "^1.0.0"
+	},
+	"devDependencies": {
+		"@ag-ui/client": "^1.0.5",
+		"@ag-ui/core": "^1.0.5",
+		"@mdocui/react": "workspace:^",
+		"@mdocui/web-components": "workspace:^",
+		"@types/react": "^19.3.0",
+		"tsup": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:",
+		"zod": "catalog:"
+	},
+	"homepage": "https://mdocui.github.io",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/mdocui/mdocui",
+		"directory": "packages/ag-ui"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"keywords": [
+		"ag-ui",
+		"agents"
+	],
+	"dependencies": {
+		"@mdocui/core": "workspace:^"
+	}
+}

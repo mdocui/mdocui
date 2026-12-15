@@ -229,3 +229,9 @@ export function defineMdocUI(tagName = 'mdoc-ui'): void {
 	customElements.define(tagName, Ctor)
 	baseRegistered = true
 }
+
+declare global {
+	interface HTMLElementTagNameMap {
+		'mdoc-ui': MdocUIElement
+	}
+}
