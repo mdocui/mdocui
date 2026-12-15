@@ -324,10 +324,11 @@ async function streamOpenAI(messages: Array<{ role: string; content: string }>) 
 }
 
 function configTemplate(): string {
-	return `import { allDefinitions, defaultGroups } from '@mdocui/react'
+	return `import { allDefinitions, defaultGroups } from '@mdocui/core'
+import { definitions } from './src/lib/mdoc-definitions'
 
 export default {
-  components: allDefinitions,
+  components: [...allDefinitions, ...definitions],
   groups: defaultGroups,
   output: './generated/system-prompt.txt',
   preamble: 'You are a helpful assistant. Use mdocUI components to create rich, interactive responses.',

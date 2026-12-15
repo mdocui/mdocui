@@ -46,6 +46,14 @@ describe('CLI', () => {
 		expect(fs.existsSync(path.join(tmpDir, 'generated'))).toBe(true)
 	})
 
+	it('init config feeds your own definitions into the prompt', () => {
+		run('init', tmpDir)
+		const config = fs.readFileSync(path.join(tmpDir, 'mdocui.config.ts'), 'utf-8')
+		expect(config).toContain("from '@mdocui/core'")
+		expect(config).toContain("from './src/lib/mdoc-definitions'")
+		expect(config).toContain('[...allDefinitions, ...definitions]')
+	})
+
 	it('init skips if config already exists', () => {
 		fs.writeFileSync(path.join(tmpDir, 'mdocui.config.ts'), 'existing')
 		const out = run('init', tmpDir)
@@ -81,6 +89,34 @@ export default {
 		const prompt = fs.readFileSync(path.join(tmpDir, 'out/prompt.txt'), 'utf-8')
 		expect(prompt).toContain('{% button')
 		expect(prompt).toContain('A button')
+	})
+
+	it('generate loads a .ts config that imports a sibling .ts file without an extension', () => {
+		fs.writeFileSync(
+			path.join(tmpDir, 'defs.ts'),
+			`import { defineComponent } from '${coreRoot}/packages/core/dist/index.js'
+import { z } from '${coreRoot}/node_modules/zod/index.js'
+
+export const definitions = [
+  defineComponent({
+    name: 'weather',
+    description: 'Weather for a city',
+    props: z.object({ city: z.string().describe('city') }),
+    children: 'none',
+  }),
+]
+`,
+		)
+		fs.writeFileSync(
+			path.join(tmpDir, 'mdocui.config.ts'),
+			`import { definitions } from './defs'
+
+export default { components: definitions, output: './out/prompt.txt' }
+`,
+		)
+		run('generate', tmpDir)
+		const prompt = fs.readFileSync(path.join(tmpDir, 'out/prompt.txt'), 'utf-8')
+		expect(prompt).toContain('{% weather')
 	})
 
 	it('init scaffolds a Next.js project that type-checks', () => {
