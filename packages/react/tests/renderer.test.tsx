@@ -1,9 +1,11 @@
 import type { ActionEvent, ASTNode } from '@mdocui/core'
 import { fireEvent, render, screen } from '@testing-library/react'
+import { useEffect } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import type { ComponentProps } from '../src/context'
-import { defaultComponents } from '../src/defaults'
+import type { ComponentMap, ComponentProps } from '../src/context'
+import { createDefaultRegistry, defaultComponents } from '../src/defaults'
 import { Renderer } from '../src/renderer'
+import { useRenderer } from '../src/use-renderer'
 
 describe('Renderer', () => {
 	it('renders prose nodes as text', () => {
@@ -368,5 +370,83 @@ describe('Default prose rendering', () => {
 		expect(screen.getByText('Hello **bold** world')).toBeDefined()
 		// SimpleMarkdown's data attribute is not present
 		expect(container.querySelector('[data-mdocui-prose]')).toBeNull()
+	})
+})
+
+describe('open components while streaming', () => {
+	const registry = createDefaultRegistry()
+
+	function Live({
+		text,
+		streaming,
+		components,
+	}: {
+		text: string
+		streaming: boolean
+		components?: ComponentMap
+	}) {
+		const r = useRenderer({ registry })
+		useEffect(() => {
+			r.replaceContent(text, { streaming })
+		}, [text, streaming, r.replaceContent])
+		return (
+			<Renderer
+				nodes={r.nodes}
+				meta={r.meta}
+				isStreaming={r.isStreaming}
+				registry={registry}
+				components={components}
+			/>
+		)
+	}
+
+	it('open card renders its children so far', () => {
+		const { container } = render(<Live text={'{% card title="C" %}Hello there'} streaming />)
+		expect(container.querySelector('[data-mdocui-card]')).toBeTruthy()
+		expect(screen.getByText('Hello there')).toBeTruthy()
+	})
+
+	it('open form shows the shimmer, not the form', () => {
+		const { container } = render(
+			<Live text={'{% form name="f" %}{% input name="q" label="Q" /%}'} streaming />,
+		)
+		expect(container.querySelector('form')).toBeNull()
+		expect(container.querySelector('[data-mdocui-shimmer][data-pending-tag="form"]')).toBeTruthy()
+	})
+
+	it('nested complete-only child shows skeleton inside progressive parent', () => {
+		const { container } = render(
+			<Live text={'{% card title="C" %}intro{% form name="f" %}'} streaming />,
+		)
+		const card = container.querySelector('[data-mdocui-card]') as HTMLElement
+		expect(card).toBeTruthy()
+		expect(card.textContent).toContain('intro')
+		expect(card.querySelector('[data-mdocui-shimmer][data-pending-tag="form"]')).toBeTruthy()
+		expect(container.querySelector('form')).toBeNull()
+	})
+
+	it('shows one shimmer while a child tag is half typed inside an open form', () => {
+		const { container } = render(<Live text={'{% form name="f" %}{% input name="q'} streaming />)
+		expect(container.querySelectorAll('[data-mdocui-shimmer]')).toHaveLength(1)
+	})
+
+	it('isOpen is false once the stream is done', () => {
+		const seen: boolean[] = []
+		const Card = ({ isOpen, children }: ComponentProps) => {
+			seen.push(isOpen)
+			return <div>{children}</div>
+		}
+		const { rerender } = render(
+			<Live text={'{% card title="C" %}x'} streaming components={{ card: Card }} />,
+		)
+		expect(seen.at(-1)).toBe(true)
+		rerender(
+			<Live
+				text={'{% card title="C" %}x{% /card %}'}
+				streaming={false}
+				components={{ card: Card }}
+			/>,
+		)
+		expect(seen.at(-1)).toBe(false)
 	})
 })

@@ -66,7 +66,7 @@ export function useRenderer({ registry }: UseRendererOptions): UseRendererReturn
 					rafRef.current = null
 					const current = parserRef.current
 					if (!current) return
-					setNodes([...current.getNodes()])
+					setNodes(current.getSnapshot())
 					setMeta(current.getMeta())
 				})
 			}
@@ -109,7 +109,7 @@ export function useRenderer({ registry }: UseRendererOptions): UseRendererReturn
 				streamingRef.current = false
 				setIsStreaming(false)
 			}
-			setNodes([...parser.getNodes()])
+			setNodes(options?.streaming ? parser.getSnapshot() : [...parser.getNodes()])
 			setMeta(parser.getMeta())
 		},
 		[getParser],

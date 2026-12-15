@@ -4,7 +4,7 @@ import React, { useMemo } from 'react'
 import { AnimateIn } from './animations'
 import type { ActionHandler, ComponentErrorEvent, ComponentMap, RendererContext } from './context'
 import { MdocUIProvider } from './context'
-import { defaultComponents } from './defaults'
+import { createDefaultRegistry, defaultComponents } from './defaults'
 import { MdocUIErrorBoundary } from './error-boundary'
 import { SimpleMarkdown } from './prose'
 import { ComponentShimmer } from './shimmer'
@@ -42,8 +42,16 @@ export function Renderer({
 	)
 
 	const ctx = useMemo<RendererContext>(
-		() => ({ components: merged, onAction, onError, isStreaming, registry, contextData }),
-		[merged, onAction, onError, isStreaming, registry, contextData],
+		() => ({
+			components: merged,
+			onAction,
+			onError,
+			isStreaming,
+			registry,
+			contextData,
+			renderPendingComponent,
+		}),
+		[merged, onAction, onError, isStreaming, registry, contextData, renderPendingComponent],
 	)
 
 	const grouped = groupButtons(nodes)
@@ -53,7 +61,14 @@ export function Renderer({
 	// it streams. pendingTag only covers the moment a tag name is arriving, and
 	// goes undefined in between. Falling back to the innermost open tag keeps a
 	// placeholder up for as long as something is genuinely still being built.
-	const pendingLabel = meta?.pendingTag ?? meta?.openTags?.[meta.openTags.length - 1]
+	// Open components in nodes render themselves, so only fall back when there are none.
+	// Inside a component that waits to complete, its own placeholder already covers the rest.
+	const hasOpen = nodes.some((n) => n.type === 'component' && n.open)
+	const reg = registry ?? defaultRegistry
+	const insideComplete = hasOpen && !!meta?.openTags?.some((t) => reg.whileOpen(t) === 'complete')
+	const pendingLabel = insideComplete
+		? undefined
+		: (meta?.pendingTag ?? (hasOpen ? undefined : meta?.openTags?.[meta.openTags.length - 1]))
 
 	return (
 		<MdocUIProvider value={ctx}>
@@ -123,6 +138,19 @@ function renderComponentNode(
 	const Component = ctx.components[node.name]
 	if (!Component) return null
 
+	if (node.open && (ctx.registry ?? defaultRegistry).whileOpen(node.name) === 'complete') {
+		if (ctx.renderPendingComponent === null) return null
+		return (
+			<React.Fragment key={key}>
+				{ctx.renderPendingComponent ? (
+					ctx.renderPendingComponent(node.name)
+				) : (
+					<ComponentShimmer pendingTag={node.name} />
+				)}
+			</React.Fragment>
+		)
+	}
+
 	if (ctx.registry && !ctx.isStreaming && ctx.registry.has(node.name)) {
 		const validation = ctx.registry.validate(node.name, node.props)
 		if (!validation.valid) {
@@ -153,6 +181,7 @@ function renderComponentNode(
 						className={classNames?.[node.name]}
 						onAction={ctx.onAction}
 						isStreaming={ctx.isStreaming}
+						isOpen={node.open === true}
 					>
 						{children}
 					</Component>
@@ -163,3 +192,5 @@ function renderComponentNode(
 }
 
 function noop() {}
+
+const defaultRegistry = createDefaultRegistry()

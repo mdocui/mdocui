@@ -17,6 +17,8 @@ export interface ComponentProps {
 	className?: string
 	onAction: ActionHandler
 	isStreaming: boolean
+	/** True while the component's closing tag has not arrived yet. */
+	isOpen: boolean
 }
 
 export interface RendererContext {
@@ -26,6 +28,7 @@ export interface RendererContext {
 	registry?: ComponentRegistry
 	contextData?: Record<string, unknown>
 	onError?: (event: ComponentErrorEvent) => void
+	renderPendingComponent?: ((pendingTag?: string) => React.ReactNode) | null
 }
 
 const MdocUIContext = createContext<RendererContext | null>(null)
