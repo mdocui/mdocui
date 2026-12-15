@@ -45,8 +45,7 @@ function registryTemplate(): string {
 //   Content:     callout, badge, image, code-block, link
 //
 // To add custom components, use the ComponentRegistry API directly:
-//   import { ComponentRegistry } from '@mdocui/core'
-//   import { allDefinitions } from '@mdocui/react'
+//   import { allDefinitions, ComponentRegistry } from '@mdocui/core'
 
 export const registry = createDefaultRegistry()
 `
@@ -76,12 +75,12 @@ export function MdocMessage({ onAction, onSend, renderProse, classNames }: MdocM
   const abortRef = useRef<AbortController | null>(null)
 
   const handleAction: ActionHandler = useCallback(
-    (action, params) => {
-      if (action === 'continue' && onSend) {
-        onSend(params?.label ?? action)
+    (event) => {
+      if (event.type === 'button_click' && event.action === 'continue' && onSend) {
+        onSend(event.label ?? event.action)
         return
       }
-      onAction?.(action, params)
+      onAction?.(event)
     },
     [onAction, onSend],
   )
@@ -152,12 +151,11 @@ OPENAI_API_KEY=
 
 function nextjsRouteTemplate(): string {
 	return `import { type NextRequest, NextResponse } from 'next/server'
-import { generatePrompt } from '@mdocui/core'
-import { allDefinitions, defaultGroups } from '@mdocui/react'
+import { allDefinitions, ComponentRegistry, defaultGroups, generatePrompt } from '@mdocui/core'
 
 // Build the system prompt once at module level
-const systemPrompt = generatePrompt({
-  components: allDefinitions,
+const registry = new ComponentRegistry().registerAll(allDefinitions)
+const systemPrompt = generatePrompt(registry, {
   groups: defaultGroups,
   preamble: 'You are a helpful assistant. Use mdocUI components to create rich, interactive responses.',
 })

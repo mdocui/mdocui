@@ -83,6 +83,54 @@ export default {
 		expect(prompt).toContain('A button')
 	})
 
+	it('init scaffolds a Next.js project that type-checks', () => {
+		fs.writeFileSync(path.join(tmpDir, 'package.json'), '{"dependencies":{"next":"1"}}')
+		run('init', tmpDir)
+
+		const route = fs.readFileSync(path.join(tmpDir, 'app/api/chat/route.ts'), 'utf-8')
+		// The route runs on the server, so it must not pull in the React renderer.
+		expect(route).not.toContain('@mdocui/react')
+
+		fs.mkdirSync(path.join(tmpDir, 'stubs'))
+		fs.writeFileSync(
+			path.join(tmpDir, 'stubs/next-server.d.ts'),
+			`declare module 'next/server' {
+  export class NextRequest extends Request {}
+  export const NextResponse: { json(body: unknown, init?: ResponseInit): Response }
+}
+`,
+		)
+		const types = (pkg: string) => path.join(coreRoot, 'packages', pkg, 'node_modules/@types')
+		const tsconfig = {
+			compilerOptions: {
+				strict: true,
+				noEmit: true,
+				skipLibCheck: true,
+				jsx: 'react-jsx',
+				module: 'esnext',
+				moduleResolution: 'bundler',
+				target: 'es2022',
+				lib: ['dom', 'es2022'],
+				typeRoots: [types('react'), types('cli')],
+				types: ['react', 'node'],
+				paths: {
+					'@/*': ['./src/*'],
+					'@mdocui/core': [path.join(coreRoot, 'packages/core/dist/index.d.ts')],
+					'@mdocui/react': [path.join(coreRoot, 'packages/react/dist/index.d.ts')],
+					react: [path.join(types('react'), 'react/index.d.ts')],
+					'react/jsx-runtime': [path.join(types('react'), 'react/jsx-runtime.d.ts')],
+				},
+			},
+			include: ['src', 'app', 'stubs'],
+		}
+		fs.writeFileSync(path.join(tmpDir, 'tsconfig.json'), JSON.stringify(tsconfig))
+
+		const tsc = path.join(coreRoot, 'node_modules/typescript/bin/tsc')
+		expect(() =>
+			execSync(`node ${tsc} -p tsconfig.json`, { cwd: tmpDir, encoding: 'utf-8', stdio: 'pipe' }),
+		).not.toThrow()
+	})
+
 	it('preview starts dev server', () => {
 		const child = require('node:child_process').spawn(
 			'node',
