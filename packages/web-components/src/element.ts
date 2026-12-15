@@ -25,9 +25,9 @@ export interface MdocUIErrorDetail {
 /**
  * Renders mdocUI markup into light DOM, so page CSS reaches the components.
  *
- * Only the tail is re-rendered while streaming. The parser emits a component
- * once its closing tag arrives, so anything interactive is already final by
- * the time it hits the DOM.
+ * Only the tail is re-rendered while streaming. Growing prose is patched in
+ * place; a component still arriving is rebuilt, so its handlers see its latest
+ * content.
  */
 export class MdocUIElement extends HTMLElement {
 	private parser: StreamingParser | null = null
@@ -138,6 +138,8 @@ export class MdocUIElement extends HTMLElement {
 		const next = groupButtons(nodes ?? [])
 		const opts = {
 			whileOpen: (name: string) => this.registry.whileOpen(name),
+			resolveProps: (name: string, props: Record<string, unknown>) =>
+				this.registry.resolveProps(name, props),
 			isStreaming: () => this.streaming,
 			emit: this.emit,
 			onError: this.onError,
@@ -150,7 +152,7 @@ export class MdocUIElement extends HTMLElement {
 		if (lastIndex >= 0 && next[lastIndex]) {
 			const signature = signatureOf(next[lastIndex])
 			if (signature !== this.lastSignature) {
-				this.replaceAt(lastIndex, renderItem(next[lastIndex], opts))
+				this.replaceAt(lastIndex, renderItem(next[lastIndex], opts), isComponent(next[lastIndex]))
 			}
 		}
 
@@ -198,17 +200,27 @@ export class MdocUIElement extends HTMLElement {
 		if (this.lastChild !== this.shimmer) this.appendChild(this.shimmer)
 	}
 
-	private replaceAt(index: number, replacement: Node | null): void {
+	private replaceAt(index: number, replacement: Node | null, swap: boolean): void {
 		const old = this.rendered[index]
 		if (!replacement) return
 		if (old?.parentNode === this) {
-			// Patch, don't swap. Swapping flickers.
-			this.rendered[index] = patch(old, replacement)
+			// Patch prose so text selection survives. Swap components: patching keeps
+			// the first build's event handlers, which close over its old content.
+			if (swap) {
+				this.replaceChild(replacement, old)
+				this.rendered[index] = replacement
+			} else {
+				this.rendered[index] = patch(old, replacement)
+			}
 			return
 		}
 		this.appendChild(replacement)
 		this.rendered[index] = replacement
 	}
+}
+
+function isComponent(item: GroupedItem): boolean {
+	return item.type !== 'button-row' && item.node.type !== 'prose'
 }
 
 /** Cheap identity, to tell a growing item from a settled one. */

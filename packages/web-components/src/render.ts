@@ -70,6 +70,8 @@ export interface RenderOptions {
 	classNames?: Record<string, string>
 	components?: Record<string, CustomRenderer>
 	whileOpen?: (name: string) => 'progressive' | 'complete'
+	/** Props to render with, or null to skip the component. Defaults to the parsed props. */
+	resolveProps?: (name: string, props: Record<string, unknown>) => Record<string, unknown> | null
 }
 
 let counter = 0
@@ -86,7 +88,11 @@ export function renderNode(node: ASTNode, opts: RenderOptions): Node | null {
 
 	const component = node as ComponentNode
 	const name = component.name
-	const props = component.props ?? {}
+	const resolved = opts.resolveProps
+		? opts.resolveProps(name, component.props ?? {})
+		: (component.props ?? {})
+	if (!resolved) return null
+	const props = resolved
 	const className = opts.classNames?.[name]
 	const isOpen = component.open === true
 	if (isOpen && opts.whileOpen?.(name) === 'complete') return createShimmer(name)

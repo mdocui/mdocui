@@ -1,6 +1,10 @@
 import { z } from 'zod'
 import { defineComponent } from './registry'
 
+// z.coerce.boolean() reads the string "false" as true; models often quote flags.
+const flag = () =>
+	z.preprocess((v) => (v === 'false' ? false : v === 'true' ? true : v), z.boolean())
+
 /** Case-insensitive enum — LLMs often output "Up" instead of "up". */
 function ciEnum<T extends [string, ...string[]]>(values: T) {
 	return z.preprocess((v) => (typeof v === 'string' ? v.toLowerCase() : v), z.enum(values))
@@ -53,7 +57,7 @@ export const accordion = defineComponent({
 	description: 'Collapsible content section',
 	props: z.object({
 		title: z.string().describe('Accordion header text'),
-		open: z.coerce.boolean().optional().describe('Whether expanded by default'),
+		open: flag().optional().describe('Whether expanded by default'),
 	}),
 	children: 'any',
 })
@@ -90,7 +94,7 @@ export const button = defineComponent({
 		variant: ciEnum(['primary', 'secondary', 'outline', 'ghost'])
 			.optional()
 			.describe('Visual style'),
-		disabled: z.coerce.boolean().optional().describe('Whether button is disabled'),
+		disabled: flag().optional().describe('Whether button is disabled'),
 	}),
 	children: 'none',
 })
@@ -115,7 +119,7 @@ export const input = defineComponent({
 			type: ciEnum(['text', 'email', 'password', 'number', 'url'])
 				.optional()
 				.describe('Input type'),
-			required: z.coerce.boolean().optional().describe('Whether field is required'),
+			required: flag().optional().describe('Whether field is required'),
 			minLength: z.coerce.number().int().positive().optional().describe('Minimum character length'),
 			maxLength: z.coerce.number().int().positive().optional().describe('Maximum character length'),
 			pattern: z.string().optional().describe('Regex pattern the value must match'),
@@ -138,7 +142,7 @@ export const select = defineComponent({
 		label: z.string().optional().describe('Select label'),
 		options: z.array(z.coerce.string()).describe('List of option values'),
 		placeholder: z.string().optional().describe('Placeholder text'),
-		required: z.coerce.boolean().optional().describe('Whether selection is required'),
+		required: flag().optional().describe('Whether selection is required'),
 	}),
 	children: 'none',
 })
@@ -149,7 +153,7 @@ export const checkbox = defineComponent({
 	props: z.object({
 		name: z.string().describe('Field name for form state'),
 		label: z.string().describe('Checkbox label text'),
-		checked: z.coerce.boolean().optional().describe('Default checked state'),
+		checked: flag().optional().describe('Default checked state'),
 	}),
 	children: 'none',
 })
@@ -163,7 +167,7 @@ export const textarea = defineComponent({
 			label: z.string().optional().describe('Textarea label'),
 			placeholder: z.string().optional().describe('Placeholder text'),
 			rows: z.coerce.number().optional().describe('Number of visible rows'),
-			required: z.coerce.boolean().optional().describe('Whether field is required'),
+			required: flag().optional().describe('Whether field is required'),
 			minLength: z.coerce.number().int().positive().optional().describe('Minimum character length'),
 			maxLength: z.coerce.number().int().positive().optional().describe('Maximum character length'),
 		})
@@ -180,7 +184,7 @@ export const toggle = defineComponent({
 	props: z.object({
 		name: z.string().describe('Field name for form state'),
 		label: z.string().describe('Toggle label'),
-		checked: z.coerce.boolean().optional().describe('Default on/off state'),
+		checked: flag().optional().describe('Default on/off state'),
 	}),
 	children: 'none',
 })

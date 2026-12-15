@@ -64,6 +64,16 @@ export class ComponentRegistry {
 		return new Set(this.components.keys())
 	}
 
+	/**
+	 * The props to render a component with: parsed when valid (coerced, defaults
+	 * filled), the raw props when invalid and coercing, or null when invalid and
+	 * not coercing. A component the registry doesn't know gets its props as is.
+	 */
+	resolveProps(tagName: string, props: Record<string, unknown>): Record<string, unknown> | null {
+		if (!this.components.has(tagName)) return props
+		return this.validate(tagName, props).props ?? null
+	}
+
 	validate(tagName: string, props: Record<string, unknown>): ValidationResult {
 		const def = this.components.get(tagName)
 		if (!def) {

@@ -301,3 +301,46 @@ describe('createRegistry', () => {
 		expect(createRegistry([myStat]).get('stat')?.description).toBe('Mine')
 	})
 })
+
+describe('resolveProps', () => {
+	const counter = defineComponent({
+		name: 'counter',
+		description: 'A count',
+		props: z.object({ n: z.coerce.number(), on: z.boolean().default(false) }),
+		children: 'none',
+	})
+
+	it('gives the parsed props, so coercion and defaults reach the component', () => {
+		expect(createRegistry([counter]).resolveProps('counter', { n: '5' })).toEqual({
+			n: 5,
+			on: false,
+		})
+	})
+
+	it('reads a quoted "false" as false for built-in flags', () => {
+		expect(
+			createRegistry().resolveProps('button', { action: 'go', label: 'Go', disabled: 'false' }),
+		).toMatchObject({
+			disabled: false,
+		})
+		expect(
+			createRegistry().resolveProps('button', { action: 'go', label: 'Go', disabled: 'true' }),
+		).toMatchObject({
+			disabled: true,
+		})
+	})
+
+	it('falls back to the raw props when invalid and coercing', () => {
+		expect(createRegistry([counter]).resolveProps('counter', { n: 'x' })).toEqual({ n: 'x' })
+	})
+
+	it('returns null for invalid props when not coercing', () => {
+		expect(
+			createRegistry([counter], { coerce: false }).resolveProps('counter', { n: 'x' }),
+		).toBeNull()
+	})
+
+	it('passes props through for a component it does not know', () => {
+		expect(createRegistry().resolveProps('mystery', { a: '1' })).toEqual({ a: '1' })
+	})
+})

@@ -471,6 +471,37 @@ describe('component()', () => {
 		expect(container.querySelector('[data-greeting]')?.textContent).toBe('Hello Ada')
 	})
 
+	it('custom component receives coerced props and defaults', () => {
+		const counter = component(
+			defineComponent({
+				name: 'counter',
+				description: 'A count',
+				props: z.object({ n: z.coerce.number(), on: z.boolean().default(false) }),
+				children: 'none',
+			}),
+			({ props }) => <p data-counter>{`${typeof props.n}:${props.n + 1}:${props.on}`}</p>,
+		)
+		const nodes: ASTNode[] = [
+			{ type: 'component', name: 'counter', props: { n: '5' }, children: [], selfClosing: true },
+		]
+		const { container } = render(<Renderer nodes={nodes} components={[counter]} />)
+		expect(container.querySelector('[data-counter]')?.textContent).toBe('number:6:false')
+	})
+
+	it('a quoted "false" flag leaves a button enabled', () => {
+		const nodes: ASTNode[] = [
+			{
+				type: 'component',
+				name: 'button',
+				props: { action: 'go', label: 'Go', disabled: 'false' },
+				children: [],
+				selfClosing: true,
+			},
+		]
+		render(<Renderer nodes={nodes} />)
+		expect((screen.getByRole('button', { name: 'Go' }) as HTMLButtonElement).disabled).toBe(false)
+	})
+
 	it('custom component overrides a built-in of the same name', () => {
 		const myStat = component(
 			defineComponent({

@@ -1,4 +1,4 @@
-import type { ASTNode, ComponentNode, ParseMeta, ProseNode } from '@mdocui/core'
+import type { ASTNode, ComponentNode, ComponentRegistry, ParseMeta, ProseNode } from '@mdocui/core'
 import { createRegistry, groupButtons } from '@mdocui/core'
 import React, { useMemo } from 'react'
 import { AnimateIn } from './animations'
@@ -25,6 +25,9 @@ export interface RendererProps {
 }
 
 // Each finished node is validated once, not on every re-render.
+// Parser nodes are immutable, so each node's props are resolved once per registry,
+// not on every render.
+const resolvedProps = new WeakMap<ComponentRegistry, WeakMap<ASTNode, Record<string, unknown>>>()
 const warnedNodes = new WeakSet<ASTNode>()
 
 export function Renderer({
@@ -163,6 +166,17 @@ function renderComponentNode(
 		)
 	}
 
+	let cache = resolvedProps.get(ctx.registry)
+	if (!cache) {
+		cache = new WeakMap()
+		resolvedProps.set(ctx.registry, cache)
+	}
+	let props = cache.get(node)
+	if (!props) {
+		props = ctx.registry.resolveProps(node.name, node.props) ?? node.props
+		cache.set(node, props)
+	}
+
 	if (!ctx.isStreaming && ctx.registry.has(node.name) && !warnedNodes.has(node)) {
 		warnedNodes.add(node)
 		const validation = ctx.registry.validate(node.name, node.props)
@@ -186,11 +200,11 @@ function renderComponentNode(
 					componentName={node.name}
 					resetKey={key}
 					onError={ctx.onError}
-					componentProps={node.props}
+					componentProps={props}
 				>
 					<Component
 						name={node.name}
-						props={node.props}
+						props={props}
 						className={classNames?.[node.name]}
 						onAction={ctx.onAction}
 						isStreaming={ctx.isStreaming}
