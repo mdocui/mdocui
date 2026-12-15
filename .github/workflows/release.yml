@@ -87,7 +87,10 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          # Notes come from commit messages, so they reach the shell as data, never as script
+          NOTES: ${{ steps.notes.outputs.body }}
         run: |
           PRERELEASE=""
-          case "${{ github.ref_name }}" in *-*) PRERELEASE="--prerelease" ;; esac
-          gh release create ${{ github.ref_name }} $PRERELEASE --title "${{ github.ref_name }}" --notes "${{ steps.notes.outputs.body }}"
+          case "$TAG" in *-*) PRERELEASE="--prerelease" ;; esac
+          gh release create "$TAG" $PRERELEASE --title "$TAG" --notes "$NOTES"
