@@ -2,14 +2,14 @@ import type { z } from 'zod'
 import type { ComponentDefinition, ValidationResult } from './types'
 
 /** Returns the definition unchanged, keeping its prop types. */
-export function defineComponent<S extends z.ZodRawShape>(
+export function defineComponent<S extends z.core.$ZodShape>(
 	definition: ComponentDefinition<S>,
 ): ComponentDefinition<S> {
 	return definition
 }
 
 /** Props a component receives, inferred from its definition. */
-export type PropsOf<D extends ComponentDefinition<z.ZodRawShape>> = z.infer<D['props']>
+export type PropsOf<D extends ComponentDefinition<z.core.$ZodShape>> = z.infer<D['props']>
 
 export interface RegistryOptions {
 	/**

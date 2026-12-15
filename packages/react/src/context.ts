@@ -1,5 +1,5 @@
 import type { ActionEvent, ComponentRegistry } from '@mdocui/core'
-import { createContext, useContext } from 'react'
+import { createContext, use } from 'react'
 
 export type ActionHandler = (event: ActionEvent) => void
 
@@ -32,10 +32,10 @@ export interface RendererContext {
 
 const MdocUIContext = createContext<RendererContext | null>(null)
 
-export const MdocUIProvider = MdocUIContext.Provider
+export const MdocUIProvider = MdocUIContext
 
 export function useMdocUI(): RendererContext {
-	const ctx = useContext(MdocUIContext)
+	const ctx = use(MdocUIContext)
 	if (!ctx) throw new Error('useMdocUI must be used inside <Renderer />')
 	return ctx
 }

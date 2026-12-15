@@ -82,19 +82,17 @@ export const tab = defineComponent({
 export const button = defineComponent({
 	name: 'button',
 	description: 'Clickable action button',
-	props: z
-		.object({
-			action: z
-				.string()
-				.describe('Action identifier — "send" posts message (or label) as the next user message'),
-			label: z.string().describe('Button text'),
-			message: z.string().optional().describe('Text to send when action is "send"'),
-			variant: ciEnum(['primary', 'secondary', 'outline', 'ghost'])
-				.optional()
-				.describe('Visual style'),
-			disabled: z.coerce.boolean().optional().describe('Whether button is disabled'),
-		})
-		.passthrough(),
+	props: z.looseObject({
+		action: z
+			.string()
+			.describe('Action identifier — "send" posts message (or label) as the next user message'),
+		label: z.string().describe('Button text'),
+		message: z.string().optional().describe('Text to send when action is "send"'),
+		variant: ciEnum(['primary', 'secondary', 'outline', 'ghost'])
+			.optional()
+			.describe('Visual style'),
+		disabled: z.coerce.boolean().optional().describe('Whether button is disabled'),
+	}),
 	children: 'none',
 })
 

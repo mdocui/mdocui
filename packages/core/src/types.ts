@@ -1,6 +1,6 @@
 import type { z } from 'zod'
 
-export interface ComponentDefinition<S extends z.ZodRawShape = z.ZodRawShape> {
+export interface ComponentDefinition<S extends z.core.$ZodShape = z.core.$ZodShape> {
 	name: string
 	description: string
 	props: z.ZodObject<S>

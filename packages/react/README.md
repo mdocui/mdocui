@@ -10,7 +10,7 @@ Part of the [mdocui](https://github.com/mdocui/mdocui) monorepo.
 npm install @mdocui/react @mdocui/core
 ```
 
-`@mdocui/core` is a peer dependency.
+Requires React 19 or later.
 
 ## Quick Start
 

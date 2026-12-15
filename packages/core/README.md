@@ -328,12 +328,13 @@ interface ComponentNode {
 ### `ComponentDefinition`
 
 ```ts
-interface ComponentDefinition {
+interface ComponentDefinition<S extends z.core.$ZodShape = z.core.$ZodShape> {
   name: string
   description: string
-  props: z.ZodObject<z.ZodRawShape>
+  props: z.ZodObject<S>
   children?: 'none' | 'any' | string[]
   streaming?: Record<string, boolean>
+  whileOpen?: 'progressive' | 'complete'  // render while streaming (default) or wait for the closing tag
 }
 ```
 

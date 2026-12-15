@@ -1,6 +1,6 @@
 import type { ActionEvent } from '@mdocui/core'
 import { buttonEvent, buttonGroup as buttonGroupSpec } from '@mdocui/core'
-import { createContext, useContext, useId, useState } from 'react'
+import { createContext, use, useId, useState } from 'react'
 import type { ComponentProps } from '../context'
 import { renderVNode } from '../render-vnode'
 
@@ -8,7 +8,7 @@ import { renderVNode } from '../render-vnode'
 const InFormContext = createContext(false)
 
 export function Button({ props, className, onAction, isStreaming }: ComponentProps) {
-	const inForm = useContext(InFormContext)
+	const inForm = use(InFormContext)
 	const action = props.action as string
 	const label = props.label as string
 	const variant = (props.variant as string) ?? 'primary'
@@ -358,7 +358,7 @@ export function Form({ props, className, children, onAction, isStreaming }: Comp
 				data-name={formName}
 				data-submitted
 				aria-hidden="true"
-				{...{ inert: 'true' }}
+				inert
 				style={
 					themed
 						? { opacity: 0.5, pointerEvents: 'none' }
@@ -385,7 +385,7 @@ export function Form({ props, className, children, onAction, isStreaming }: Comp
 			onSubmit={handleSubmit}
 			style={themed ? undefined : { display: 'flex', flexDirection: 'column', gap: '12px' }}
 		>
-			<InFormContext.Provider value={true}>{children}</InFormContext.Provider>
+			<InFormContext value={true}>{children}</InFormContext>
 		</form>
 	)
 }
