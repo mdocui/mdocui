@@ -43,9 +43,9 @@ No framework, no peer dependencies. The only runtime dependency is `@mdocui/core
 | `markup = string` | Replace the content in one go |
 | `getNodes()` | The parsed AST |
 | `isStreaming` | Whether a stream is open |
-| `classNames` | Map of component name to CSS class |
-| `components` | Map of component name to your own renderer |
-| `registry` | A `ComponentRegistry`; defaults to the built-ins |
+| `classNames` | Map of tag name to CSS class (`'button-group'`, `'code-block'`) |
+| `components` | Map of tag name to your own renderer, which returns a DOM node |
+| `registry` | A `ComponentRegistry`; defaults to the built-ins. Use `createRegistry([yourDefinition])` from `@mdocui/core` to add your own tags |
 
 ### Events
 
@@ -53,7 +53,7 @@ Both bubble.
 
 ```js
 el.addEventListener('mdocui:action', (e) => {
-  e.detail // { type: 'button_click', action: 'go', label: 'Go', ... }
+  e.detail // an ActionEvent from @mdocui/core, e.g. { type: 'send', text: 'Show Q4' }
 })
 
 el.addEventListener('mdocui:error', (e) => {
@@ -88,7 +88,7 @@ el.classNames = { card: 'my-card', button: 'my-button' }
 
 ## Streaming
 
-Only the tail of the document is re-rendered as chunks arrive. A component becomes a node once its closing tag lands, so anything interactive is final by the time it reaches the DOM — focus and typed input are never thrown away mid-stream.
+Only the tail of the document is re-rendered as chunks arrive; settled nodes are left alone, so focus and typed input are not thrown away mid-stream. A component with a body renders while it is still open and fills in as its children arrive. A `form` waits for its closing tag and shows a placeholder until then.
 
 The same input produces the same DOM regardless of how it is chunked.
 

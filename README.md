@@ -185,15 +185,18 @@ onError={(event) => {
 Every component receives `ComponentProps` and can be swapped:
 
 ```typescript
-interface ComponentProps {
+interface ComponentProps<P = Record<string, unknown>> {
   name: string
-  props: Record<string, unknown>
+  props: P
   children?: React.ReactNode
   className?: string
   onAction: ActionHandler
   isStreaming: boolean
+  isOpen: boolean        // true until the component's closing tag arrives
 }
 ```
+
+Props are checked against the component's schema before they reach your component. Valid props arrive parsed, with values coerced (`"3"` becomes `3`) and defaults filled in. Invalid props still render, as the raw values the model wrote, and the renderer logs a warning once the stream ends.
 
 ### Add your own components
 
@@ -251,7 +254,7 @@ const components = [
 
 ### Tailwind / className support
 
-Pass per-component classes via `classNames`:
+Pass per-component classes via `classNames`, keyed by tag name (`'button-group'`, `'code-block'`):
 
 ```tsx
 <Renderer
@@ -260,6 +263,7 @@ Pass per-component classes via `classNames`:
     button: 'bg-blue-500 hover:bg-blue-600 text-white rounded-lg px-4 py-2',
     card: 'border border-gray-200 rounded-xl p-6 shadow-sm',
     callout: 'border-l-4 pl-4 py-3',
+    'code-block': 'rounded-md bg-zinc-900 text-zinc-100',
   }}
 />
 ```
@@ -283,6 +287,71 @@ const shadcnComponents = [
 
 <Renderer nodes={nodes} components={shadcnComponents} />
 ```
+
+`buttonEvent(props, action, label)` builds the event a built-in button would fire: `send` for `action="send"`, otherwise `button_click` with any extra props as `params`.
+
+## Upgrading from 0.8
+
+**Components are a list built with `component()`.** `defaultComponents`, `ComponentMap`, `createDefaultRegistry`, the `registry` option of `useRenderer` and the `registry` prop of `Renderer` are gone. The built-ins are always included; a component with a built-in's name replaces it.
+
+```tsx
+// 0.8
+import { createDefaultRegistry, defaultComponents, Renderer, useRenderer } from '@mdocui/react'
+
+const registry = createDefaultRegistry()
+const { nodes } = useRenderer({ registry })
+<Renderer nodes={nodes} components={{ ...defaultComponents, button: MyButton }} />
+
+// 0.9
+import { component, Renderer, useRenderer } from '@mdocui/react'
+
+const components = [component('button', MyButton)]
+const { nodes } = useRenderer({ components })
+<Renderer nodes={nodes} components={components} />
+```
+
+**Build prompt registries with `createRegistry()` from `@mdocui/core`.** It returns the built-ins plus the definitions you pass. `ComponentRegistry` and `registerAll` still work if you need a registry without the built-ins.
+
+```ts
+// 0.8
+const registry = new ComponentRegistry()
+registry.registerAll(allDefinitions)
+registry.register(weather)
+
+// 0.9
+const registry = createRegistry([weather])
+```
+
+**`ActionEvent` is a union; narrow on `type`.** `tagName` is gone, and each event carries only its own fields. A button with `action="send"` fires a `send` event whose `text` is the button's label. Regenerate your system prompt so the model writes `action="send"` buttons.
+
+```ts
+// 0.8
+if (event.action === 'continue') sendMessage(event.label)
+
+// 0.9
+if (event.type === 'send') sendMessage(event.text)
+```
+
+| Event | Fields |
+|-------|--------|
+| `button_click` | `action`, `label`, `params?` |
+| `form_submit` | `action`, `formName`, `formState` |
+| `select_change` | `action`, `name`, `value` |
+| `link_click` | `action`, `label`, `href?` |
+| `send` | `text` |
+
+**Custom buttons fire events with `buttonEvent()`.**
+
+```tsx
+// 0.8
+onAction({ type: 'button_click', action: props.action, label: props.label, tagName: 'button' })
+
+// 0.9
+import { buttonEvent } from '@mdocui/core'
+onAction(buttonEvent(props, String(props.action), String(props.label)))
+```
+
+**Components receive validated props.** Props are parsed against the schema (coerced, defaults filled) before rendering; invalid props are passed through raw. `ComponentProps` gains `isOpen`, and takes a type parameter for the props.
 
 ## Architecture
 
@@ -370,7 +439,6 @@ Then invoke with `/mdocui` in Claude Code.
 
 **Integrations**
 - `@mdocui/nextjs` — App Router helpers, RSC-safe imports, route handler template
-- `@mdocui/vercel-ai` — Vercel AI SDK `useChat` to `useRenderer` bridge
 
 **Developer tools**
 - `@mdocui/devtools` — browser panel for AST inspection, parse meta, streaming state

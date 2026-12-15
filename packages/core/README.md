@@ -80,8 +80,14 @@ const finalNodes = parser.flush()
 // Access the full AST
 const allNodes = parser.getNodes() // ASTNode[]
 
+// While streaming: completed nodes plus components still open, marked open: true
+const snapshot = parser.getSnapshot()
+
 // Inspect errors and status
 const meta = parser.getMeta() // ParseMeta
+
+// Start over for a new response
+parser.reset()
 ```
 
 #### `ParserOptions`
@@ -93,30 +99,40 @@ const meta = parser.getMeta() // ParseMeta
 
 ---
 
-### `ComponentRegistry`
+### `createRegistry`
 
-Typed store of component definitions. Used to generate the `knownTags` set for the parser and the system prompt for the LLM.
+The recommended way to build a registry: the 24 built-in components plus the definitions you pass. A definition with a built-in's name replaces that built-in. It also accepts anything carrying a `definition`, such as the result of `component()` from `@mdocui/react`.
 
 ```ts
-import { ComponentRegistry, defineComponent } from '@mdocui/core'
+import { createRegistry, defineComponent } from '@mdocui/core'
 import { z } from 'zod'
 
+const alert = defineComponent({
+  name: 'alert',
+  description: 'Displays a colored alert box',
+  props: z.object({
+    severity: z.enum(['info', 'warning', 'error']).describe('Alert severity'),
+    title: z.string().optional().describe('Optional heading'),
+  }),
+  children: 'any',   // 'none' | 'any' | string[]
+})
+
+const registry = createRegistry([alert])        // built-ins plus alert
+const strict = createRegistry([alert], { coerce: false })
+```
+
+---
+
+### `ComponentRegistry`
+
+Typed store of component definitions. Used to generate the `knownTags` set for the parser and the system prompt for the LLM. `new ComponentRegistry()` starts empty; use it directly only when you want a registry without the built-ins.
+
+```ts
+import { ComponentRegistry } from '@mdocui/core'
+
 const registry = new ComponentRegistry()
-
-registry.register(
-  defineComponent({
-    name: 'alert',
-    description: 'Displays a colored alert box',
-    props: z.object({
-      severity: z.enum(['info', 'warning', 'error']).describe('Alert severity'),
-      title: z.string().optional().describe('Optional heading'),
-    }),
-    children: 'any',   // 'none' | 'any' | string[]
-  })
-)
-
-// Batch register
-registry.registerAll([alertDef, cardDef])
+  .register(alert)
+  .registerAll([chartDef, cardDef])   // both return the registry
 
 // Query
 registry.has('alert')       // true
@@ -124,10 +140,15 @@ registry.get('alert')       // ComponentDefinition | undefined
 registry.names()            // ['alert', ...]
 registry.all()              // ComponentDefinition[]
 registry.knownTags()        // Set<string>
+registry.whileOpen('alert') // 'progressive' | 'complete'
 
 // Validate props against the Zod schema
 const result = registry.validate('alert', { severity: 'info' })
 // { valid: true, errors: [], props: { severity: 'info' } }
+
+// The props to render with: parsed when valid, raw when invalid and coercing,
+// null when invalid and not coercing. Unknown tags get their props unchanged.
+registry.resolveProps('alert', { severity: 'info' })
 ```
 
 #### `RegistryOptions`
@@ -156,6 +177,8 @@ export const myComponent = defineComponent({
   streaming: { value: true }, // mark props that can stream partial values
 })
 ```
+
+`PropsOf<typeof myComponent>` gives the props type inferred from the schema (`{ value: number }` here).
 
 #### Always add `.describe()` to every prop
 
@@ -209,10 +232,9 @@ The final prompt structure:
 You never write syntax docs or component signatures — `generatePrompt()` handles that from the registry. You only provide domain context and usage guidance.
 
 ```ts
-import { generatePrompt, ComponentRegistry } from '@mdocui/core'
+import { createRegistry, generatePrompt } from '@mdocui/core'
 
-const registry = new ComponentRegistry()
-// ... register components ...
+const registry = createRegistry([alert]) // built-ins plus yours
 
 const prompt = generatePrompt(registry, {
   preamble: 'You are a helpful assistant.',
@@ -242,6 +264,22 @@ const prompt = generatePrompt(registry, {
 | `examples` | `string[]` | Example markup blocks appended at the end |
 | `groups` | `ComponentGroup[]` | Groups components under named headings with optional notes |
 | `verbosity` | `'minimal' \| 'default' \| 'detailed'` | Prompt detail level. `minimal` outputs only component signatures (~90% fewer tokens). Default includes syntax docs, composition examples, and streaming guidelines |
+
+---
+
+### `buttonEvent`
+
+Builds the `ActionEvent` a button click reports, for custom button components: a `send` event with the label as `text` when `action` is `"send"`, otherwise `button_click` with any props other than `action`, `label`, `disabled` and `variant` as `params`.
+
+```ts
+import { buttonEvent } from '@mdocui/core'
+
+buttonEvent({ action: 'send', label: 'Show Q4' }, 'send', 'Show Q4')
+// { type: 'send', text: 'Show Q4' }
+
+buttonEvent({ action: 'refund', label: 'Refund', orderId: '42' }, 'refund', 'Refund')
+// { type: 'button_click', action: 'refund', label: 'Refund', params: { orderId: '42' } }
+```
 
 ---
 
@@ -322,6 +360,7 @@ interface ComponentNode {
   props: Record<string, unknown>
   children: ASTNode[]
   selfClosing: boolean
+  open?: true   // set by getSnapshot() while the closing tag has not arrived
 }
 ```
 
@@ -361,6 +400,7 @@ interface ParseMeta {
   nodeCount: number
   isComplete: boolean
   pendingTag?: string    // tag name being buffered (e.g. "chart")
+  openTags?: string[]    // components opened but not closed, outermost first
   bufferLength?: number  // bytes buffered for the pending tag
 }
 ```

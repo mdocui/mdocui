@@ -30,12 +30,16 @@ Thanks for your interest in contributing to mdocUI! This guide will help you get
 
 ## Development Workflow
 
-This is a pnpm monorepo with three packages:
+This is a pnpm monorepo with these packages:
 
 | Package | Path | Description |
 |---------|------|-------------|
 | `@mdocui/core` | `packages/core` | Streaming parser, registry, prompt generator |
 | `@mdocui/react` | `packages/react` | React renderer, 24 components, useRenderer hook |
+| `@mdocui/web-components` | `packages/web-components` | `<mdoc-ui>` custom element |
+| `@mdocui/ai-sdk` | `packages/ai-sdk` | `<MdocMessage>` for AI SDK `useChat` messages |
+| `@mdocui/ag-ui` | `packages/ag-ui` | AG-UI event stream adapter |
+| `@mdocui/langchain` | `packages/langchain` | LangChain and LangGraph stream adapter |
 | `@mdocui/cli` | `packages/cli` | CLI for scaffolding, preview, prompt generation |
 
 ### Commands
@@ -86,7 +90,7 @@ pnpm clean          # Remove dist/ from all packages
 
 - All 24 components are theme-neutral — they use `currentColor` and `inherit`, never hardcoded colors
 - Consumers style via `classNames` prop or `data-mdocui-*` CSS selectors
-- The `components` prop merges on top of defaults, not replaces
+- The `components` prop is a list from `component()`; it adds to the built-ins, and an entry with a built-in's name replaces that one
 - Built-in `SimpleMarkdown` handles basic prose; consumers can override with `renderProse`
 
 ### CLI Package
@@ -97,12 +101,12 @@ pnpm clean          # Remove dist/ from all packages
 
 ## Adding a New Component
 
-1. Define it in `packages/react/src/definitions.ts` with a Zod schema
-2. Implement it in the appropriate file under `packages/react/src/components/`
-3. Add it to `defaultComponents` in `packages/react/src/defaults.ts`
-4. Add it to the appropriate group in `defaultGroups`
-5. Add tests in `packages/react/tests/components.test.tsx`
-6. Update the component count in READMEs if it changes
+1. Define it in `packages/core/src/definitions.ts` with a Zod schema, and add it to `allDefinitions` and to the right group in `defaultGroups` in the same file. `createRegistry()` and the prompt pick it up from there.
+2. If its markup has no state, describe it once as a pure function in `packages/core/src/components/` so both renderers share it.
+3. Implement the React renderer under `packages/react/src/components/` and add it, keyed by tag name, to the built-in map in `packages/react/src/defaults.ts`. That map is internal; users replace built-ins with `component('<tag>', render)`.
+4. Add it to `STATIC` or `INTERACTIVE` in `packages/web-components/src/render.ts`.
+5. Add tests in `packages/react/tests/components.test.tsx` and `packages/web-components/tests/element.test.ts`.
+6. Update the component count in READMEs and in the CLI's scaffold templates if it changes.
 
 ### Accessibility requirements
 
@@ -117,7 +121,7 @@ Every component must meet these before merge:
   ARIA role, implement its full keyboard pattern — arrows, Home, End, and
   roving `tabIndex`. `Tabs` in `layout.tsx` is the reference.
 - Anything conveying data must expose that data to assistive tech, not just a
-  type name. `describeChart` in `data.tsx` is the reference.
+  type name. `describeChart` in `packages/core/src/components/data.ts` is the reference.
 - Never leave focusable content inside `aria-hidden`. Use `inert` as well;
   `pointer-events: none` stops the mouse but not the keyboard.
 

@@ -10,7 +10,7 @@ Part of the [mdocui](https://github.com/mdocui/mdocui) monorepo.
 npm install @mdocui/react @mdocui/core
 ```
 
-Requires React 19 or later.
+Requires React 19 or later. Upgrading from 0.8? See [Upgrading from 0.8](https://github.com/mdocui/mdocui#upgrading-from-08).
 
 ## Quick Start
 
@@ -100,19 +100,19 @@ Renders an `ASTNode[]` tree into React elements with the 24 built-ins plus your 
 | `renderProse` | `(content: string, key: string) => ReactNode` | built-in `SimpleMarkdown` | Custom renderer for prose nodes (see below) |
 | `renderPendingComponent` | `((tag?: string) => ReactNode) \| null` | built-in `ComponentShimmer` | Custom shimmer during streaming. Pass `null` to disable |
 | `contextData` | `Record<string, unknown>` | — | App-level data accessible to all components via `useMdocUI()` |
-| `classNames` | `Record<string, string>` | — | Per-component CSS class overrides. When a className is provided, decorative inline styles are omitted so your CSS has full control via `[data-mdocui-*]` selectors |
+| `classNames` | `Record<string, string>` | — | Per-component CSS class overrides, keyed by tag name (`'button-group'`, `'code-block'`). When a className is provided, decorative inline styles are omitted so your CSS has full control via `[data-mdocui-*]` selectors |
 
 ---
 
 ## Prop Validation
 
-The Renderer checks props against each component's schema and logs a `console.warn` when the LLM sends invalid ones:
+The Renderer checks props against each component's schema before rendering. Valid props reach the component parsed: values coerced (`cols="3"` becomes `3`) and defaults filled in. Invalid props are passed through raw, so the component still renders, and a `console.warn` is logged once streaming ends:
 
 ```
-[mdocui] <chart> invalid props: Expected string, received number
+[mdocui] <chart> invalid props: <prop path>: <schema error>
 ```
 
-Validation only runs **after streaming ends**, so there is no cost while streaming. The component still renders with the props it was given.
+Each node is resolved once, so re-renders do not validate again. Write components to tolerate unexpected values, since raw props carry no type guarantee.
 
 ---
 
@@ -220,6 +220,7 @@ interface ComponentProps<P = Record<string, unknown>> {
   name: string                       // tag name, e.g. "button"
   props: P                           // parsed attributes from the tag
   children?: React.ReactNode         // rendered child nodes (for body tags)
+  className?: string                 // from the Renderer's classNames, by tag name
   onAction: ActionHandler            // fire an ActionEvent
   isStreaming: boolean               // whether the LLM is still streaming
   isOpen: boolean                    // true until the component's closing tag arrives

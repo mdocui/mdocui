@@ -8,9 +8,13 @@
 mdocUI is a generative UI library for LLMs. It uses Markdoc `{% %}` tag syntax inline with markdown prose. The LLM writes natural markdown AND drops interactive UI components in the same stream.
 
 **npm packages:**
-- `@mdocui/core` — streaming parser, component registry, prompt generator
-- `@mdocui/react` — React renderer, 24 theme-neutral components
-- `@mdocui/cli` — scaffold, generate system prompts, preview
+- `@mdocui/core`: streaming parser, component registry, prompt generator
+- `@mdocui/react`: React renderer, 24 theme-neutral components
+- `@mdocui/web-components`: `<mdoc-ui>` custom element for any framework, or none
+- `@mdocui/ai-sdk`: `<MdocMessage>` for AI SDK `useChat` messages
+- `@mdocui/ag-ui`: stream AG-UI agent runs into a renderer
+- `@mdocui/langchain`: stream LangChain and LangGraph output into a renderer
+- `@mdocui/cli`: scaffold (including a `useMdocStream` hook), generate system prompts, preview
 
 ## Installation
 
@@ -40,10 +44,9 @@ Body tags: `{% tagname %} content {% /tagname %}`
 ### 2. System prompt is auto-generated
 
 ```typescript
-import { ComponentRegistry, generatePrompt, allDefinitions, defaultGroups } from '@mdocui/core'
+import { createRegistry, defaultGroups, generatePrompt } from '@mdocui/core'
 
-const registry = new ComponentRegistry()
-registry.registerAll(allDefinitions)
+const registry = createRegistry()   // the 24 built-ins; pass your definitions to add them
 
 const systemPrompt = generatePrompt(registry, {
   preamble: 'You are a helpful assistant.',      // your domain context
@@ -55,7 +58,7 @@ const systemPrompt = generatePrompt(registry, {
 // Pass systemPrompt as the system message to your LLM
 ```
 
-`allDefinitions` and `defaultGroups` are exported from both `@mdocui/core` and `@mdocui/react`.
+`createRegistry`, `allDefinitions` and `defaultGroups` are exported from both `@mdocui/core` and `@mdocui/react`. Server code should import them from `@mdocui/core`.
 
 The prompt merges two layers:
 - **Library layer** (auto): tag syntax, component signatures, composition rules
@@ -97,7 +100,7 @@ function Chat() {
 
 ### 4. Style with classNames (not in the library)
 
-The library renders theme-neutral HTML. The app controls all colors:
+The library renders theme-neutral HTML. The app controls all colors. Keys are tag names, so hyphenated tags are quoted (`'button-group'`, `'code-block'`):
 
 ```tsx
 <Renderer
@@ -106,6 +109,7 @@ The library renders theme-neutral HTML. The app controls all colors:
     card: 'border border-zinc-200 rounded-xl shadow-sm',
     callout: 'border-l-4 border-blue-500 bg-blue-50',
     chart: 'my-chart-class',
+    'code-block': 'rounded-md bg-zinc-900',
   }}
 />
 ```
@@ -123,7 +127,8 @@ Define a component once with `component()`; its props are typed from the schema.
 
 ```tsx
 import { createRegistry, defineComponent, generatePrompt } from '@mdocui/core'
-import { component } from '@mdocui/react'
+import { component, Renderer, useRenderer } from '@mdocui/react'
+import { z } from 'zod'
 
 // definitions.ts imports only @mdocui/core, so server routes can use it
 const weather = defineComponent({ name: 'weather', description: 'City weather',
@@ -156,6 +161,8 @@ interface ComponentProps<P = Record<string, unknown>> {
 }
 ```
 
+Props are validated against the schema first: valid props arrive coerced with defaults filled, invalid props arrive raw (with a console warning after streaming). A custom button should fire `onAction(buttonEvent(props, action, label))` (from `@mdocui/core`) so `action="send"` still produces a `send` event.
+
 ## Renderer Props
 
 ```typescript
@@ -182,36 +189,36 @@ interface ComponentErrorEvent {
 ## Available Components (24)
 
 ### Layout
-- `stack` — flex container (direction, gap, align)
-- `grid` — CSS grid (cols, gap)
-- `card` — bordered container (title, variant)
-- `divider` — horizontal line
-- `accordion` — collapsible section (title, open)
-- `tabs` — tabbed container (labels, active) — children: tab only
-- `tab` — tab panel (label)
+- `stack`: flex container (direction, gap, align)
+- `grid`: CSS grid (cols, gap)
+- `card`: bordered container (title, variant)
+- `divider`: horizontal line
+- `accordion`: collapsible section (title, open)
+- `tabs`: tabbed container (labels, active); children: tab only
+- `tab`: tab panel (label)
 
 ### Interactive
-- `button` — action button (action, label, variant) — disables after click
-- `button-group` — button row (direction) — children: button only
-- `input` — text field (name, label, placeholder, type)
-- `textarea` — multi-line input (name, label, placeholder, rows)
-- `select` — dropdown (name, label, options, placeholder)
-- `checkbox` — toggle (name, label, checked)
-- `toggle` — switch (name, label, checked)
-- `form` — form container (name) — children: input, textarea, select, checkbox, toggle, button
+- `button`: action button (action, label, variant); disables after click
+- `button-group`: button row (direction); children: button only
+- `input`: text field (name, label, placeholder, type)
+- `textarea`: multi-line input (name, label, placeholder, rows)
+- `select`: dropdown (name, label, options, placeholder)
+- `checkbox`: toggle (name, label, checked)
+- `toggle`: switch (name, label, checked)
+- `form`: form container (name); children: input, textarea, select, checkbox, toggle, button
 
 ### Data
-- `chart` — visualization (type: bar|line|pie|donut, labels, values, title)
-- `table` — data table (headers, rows, caption)
-- `stat` — metric display (label, value, change, trend: up|down|neutral)
-- `progress` — progress bar (value, label, max)
+- `chart`: visualization (type: bar|line|pie|donut, labels, values, title)
+- `table`: data table (headers, rows, caption)
+- `stat`: metric display (label, value, change, trend: up|down|neutral)
+- `progress`: progress bar (value, label, max)
 
 ### Content
-- `callout` — alert block (type: info|warning|error|success, title)
-- `badge` — inline tag (label, variant)
-- `image` — image (src, alt, width, height)
-- `code-block` — code block (code, language, title)
-- `link` — clickable link (action, label, url)
+- `callout`: alert block (type: info|warning|error|success, title)
+- `badge`: inline tag (label, variant)
+- `image`: image (src, alt, width, height)
+- `code-block`: code block (code, language, title)
+- `link`: clickable link (action, label, url)
 
 ## Composition Patterns
 
@@ -273,11 +280,9 @@ onError={(event) => {
 ## Streaming API Route (Next.js)
 
 ```typescript
-import { ComponentRegistry, generatePrompt, allDefinitions, defaultGroups } from '@mdocui/core'
+import { createRegistry, defaultGroups, generatePrompt } from '@mdocui/core'
 
-const registry = new ComponentRegistry()
-registry.registerAll(allDefinitions)
-const systemPrompt = generatePrompt(registry, { preamble: '...', groups: defaultGroups })
+const systemPrompt = generatePrompt(createRegistry(), { preamble: '...', groups: defaultGroups })
 
 export async function POST(req: Request) {
   const { messages } = await req.json()
