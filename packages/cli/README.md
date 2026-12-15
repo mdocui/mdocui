@@ -25,11 +25,30 @@ npx @mdocui/cli init
 ```
 
 Creates:
-- `mdocui.config.ts` — config with all 24 component definitions
-- `src/lib/mdoc-registry.ts` — component registry setup
-- `src/components/mdoc-message.tsx` — streaming message component using `useRenderer`
-- `.env.example` — API key placeholders
-- `src/app/api/chat/route.ts` — streaming API route (Next.js only)
+- `mdocui.config.ts`: config for `generate`, listing the 24 built-in definitions
+- `src/lib/mdoc-definitions.ts`: your component definitions (server-safe, used by the API route)
+- `src/lib/mdoc-components.ts`: a React renderer for each of your definitions
+- `src/components/mdoc-message.tsx`: `useMdocStream()`, which streams your API route's reply, and `<MdocMessage />`, which renders it
+- `.env.example`: API key placeholders
+- `src/app/api/chat/route.ts`: streaming API route (Next.js only; `app/api/chat/route.ts` when there is no `src/`)
+- `generated/`: where `generate` writes the prompt
+
+Existing files are skipped, never overwritten.
+
+Then, in your chat page:
+
+```tsx
+'use client'
+import { MdocMessage, useMdocStream } from '@/components/mdoc-message'
+
+export default function Chat() {
+  const chat = useMdocStream()
+  const ask = (text: string) => chat.stream('/api/chat', { messages: [{ role: 'user', content: text }] })
+  return <MdocMessage chat={chat} onSend={ask} />
+}
+```
+
+The route streams from Anthropic by default; post `provider: 'openai'` for OpenAI. Set `ANTHROPIC_MODEL` or `OPENAI_MODEL` to change the model.
 
 ### `generate`
 
@@ -39,7 +58,7 @@ Generate a system prompt from your component registry and write it to a file.
 npx @mdocui/cli generate
 ```
 
-Reads `mdocui.config.ts` and writes the prompt to the configured `output` path (default: `system-prompt.txt`).
+Reads `mdocui.config.ts` and writes the prompt to the configured `output` path (default: `system-prompt.txt`). The prompt covers exactly the definitions in `components`, so list the built-ins there too if you want them (`[...allDefinitions, weather]`).
 
 ### `preview`
 
@@ -56,25 +75,25 @@ Opens a browser UI where you type mdocUI markup on the left and see it rendered 
 
 ```typescript
 // mdocui.config.ts
-import { defineComponent } from '@mdocui/core'
+import { allDefinitions, defaultGroups, defineComponent } from '@mdocui/core'
 import { z } from 'zod'
 
-const button = defineComponent({
-  name: 'button',
-  description: 'Clickable action button',
+const weather = defineComponent({
+  name: 'weather',
+  description: 'Current weather for a city',
   props: z.object({
-    action: z.string().describe('Action to perform'),
-    label: z.string().describe('Button text'),
+    city: z.string().describe('City name'),
+    tempC: z.number().describe('Temperature in Celsius'),
   }),
   children: 'none',
 })
 
 export default {
-  components: [button],
+  components: [...allDefinitions, weather],
   output: './generated/system-prompt.txt',
   preamble: 'You are a helpful assistant.',
   additionalRules: ['End responses with follow-up buttons'],
-  groups: [{ name: 'Interactive', components: ['button'] }],
+  groups: [...defaultGroups, { name: 'Weather', components: ['weather'] }],
 }
 ```
 

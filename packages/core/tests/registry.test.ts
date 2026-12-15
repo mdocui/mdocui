@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
+import { createRegistry } from '../src/create-registry'
 import {
+	allDefinitions,
 	button,
 	callout,
 	chart,
@@ -11,7 +13,7 @@ import {
 	table,
 	tabs,
 } from '../src/definitions'
-import { ComponentRegistry, defineComponent } from '../src/registry'
+import { ComponentRegistry, defineComponent, type PropsOf } from '../src/registry'
 
 const buttonDef = defineComponent({
 	name: 'button',
@@ -79,7 +81,7 @@ describe('ComponentRegistry', () => {
 	})
 
 	it('rejects invalid props', () => {
-		const reg = new ComponentRegistry()
+		const reg = new ComponentRegistry({ coerce: false })
 		reg.register(buttonDef)
 		const result = reg.validate('button', { action: 123 })
 		expect(result.valid).toBe(false)
@@ -211,9 +213,10 @@ describe('Registry coerce mode', () => {
 		const reg = new ComponentRegistry({ coerce: true })
 		reg.register(buttonDef)
 
-		// Completely invalid props — coerce mode returns raw props
+		// Invalid props are still reported, and the raw props come back to render with
 		const result = reg.validate('button', { action: 123, label: 456, extra: 'field' })
-		expect(result.valid).toBe(true)
+		expect(result.valid).toBe(false)
+		expect(result.errors.length).toBeGreaterThan(0)
 		expect(result.props).toEqual({ action: 123, label: 456, extra: 'field' })
 	})
 
@@ -226,12 +229,118 @@ describe('Registry coerce mode', () => {
 		expect(result.props).toEqual({ action: 'go', label: 'Click' })
 	})
 
-	it('rejects invalid props when coerce=false (default)', () => {
+	it('falls back to raw props by default', () => {
 		const reg = new ComponentRegistry()
 		reg.register(buttonDef)
 
 		const result = reg.validate('button', { action: 123 })
 		expect(result.valid).toBe(false)
+		expect(result.props).toEqual({ action: 123 })
+	})
+
+	it('rejects invalid props when coerce is false', () => {
+		const reg = new ComponentRegistry({ coerce: false })
+		reg.register(buttonDef)
+
+		const result = reg.validate('button', { action: 123 })
+		expect(result.valid).toBe(false)
 		expect(result.errors.length).toBeGreaterThan(0)
+	})
+})
+
+describe('whileOpen', () => {
+	it('defaults to progressive', () => {
+		const reg = new ComponentRegistry()
+		reg.register(buttonDef)
+		expect(reg.whileOpen('button')).toBe('progressive')
+	})
+
+	it('reads the definition and marks form as complete', () => {
+		const reg = new ComponentRegistry().registerAll(allDefinitions)
+		expect(reg.whileOpen('form')).toBe('complete')
+		expect(reg.whileOpen('card')).toBe('progressive')
+	})
+})
+
+describe('defineComponent', () => {
+	it('infers prop types from the schema', () => {
+		const def = defineComponent({
+			name: 'count',
+			description: 'A number',
+			props: z.object({ n: z.number(), note: z.string().optional() }),
+		})
+		expectTypeOf<PropsOf<typeof def>>().toEqualTypeOf<{ n: number; note?: string | undefined }>()
+	})
+})
+
+describe('createRegistry', () => {
+	const weather = defineComponent({
+		name: 'weather',
+		description: 'City weather',
+		props: z.object({ city: z.string() }),
+		children: 'none',
+	})
+
+	it('has the built-ins plus the given definitions', () => {
+		const reg = createRegistry([weather])
+		expect(reg.has('weather')).toBe(true)
+		expect(reg.has('callout')).toBe(true)
+	})
+
+	it('accepts components that carry a definition', () => {
+		expect(createRegistry([{ definition: weather }]).has('weather')).toBe(true)
+	})
+
+	it('a definition with a built-in name replaces it', () => {
+		const myStat = defineComponent({
+			name: 'stat',
+			description: 'Mine',
+			props: z.object({}),
+			children: 'none',
+		})
+		expect(createRegistry([myStat]).get('stat')?.description).toBe('Mine')
+	})
+})
+
+describe('resolveProps', () => {
+	const counter = defineComponent({
+		name: 'counter',
+		description: 'A count',
+		props: z.object({ n: z.coerce.number(), on: z.boolean().default(false) }),
+		children: 'none',
+	})
+
+	it('gives the parsed props, so coercion and defaults reach the component', () => {
+		expect(createRegistry([counter]).resolveProps('counter', { n: '5' })).toEqual({
+			n: 5,
+			on: false,
+		})
+	})
+
+	it('reads a quoted "false" as false for built-in flags', () => {
+		expect(
+			createRegistry().resolveProps('button', { action: 'go', label: 'Go', disabled: 'false' }),
+		).toMatchObject({
+			disabled: false,
+		})
+		expect(
+			createRegistry().resolveProps('button', { action: 'go', label: 'Go', disabled: 'true' }),
+		).toMatchObject({
+			disabled: true,
+		})
+	})
+
+	it('falls back to the raw props when invalid and coercing', () => {
+		expect(createRegistry([counter]).resolveProps('counter', { n: 'x' })).toEqual({ n: 'x' })
+	})
+
+	it('returns null for invalid props when not coercing', () => {
+		expect(
+			createRegistry([counter], { coerce: false }).resolveProps('counter', { n: 'x' }),
+		).toBeNull()
+	})
+
+	it('passes props through for a component it does not know', () => {
+		expect(createRegistry().resolveProps('mystery', { a: '1' })).toEqual({ a: '1' })
 	})
 })

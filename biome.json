@@ -1,12 +1,12 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.4.9/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
 	"files": {
-		"includes": ["packages/*/src/**", "packages/*/tests/**"]
+		"includes": ["packages/*/src/**", "packages/*/tests/**", "!packages/*/tests/fixtures"]
 	},
 	"linter": {
 		"enabled": true,
 		"rules": {
-			"recommended": true,
+			"preset": "recommended",
 			"suspicious": {
 				"noArrayIndexKey": "off"
 			},
@@ -16,6 +16,12 @@
 			}
 		}
 	},
+	"overrides": [
+		{
+			"includes": ["packages/*/tests/**"],
+			"linter": { "rules": { "correctness": { "noComponentHookFactories": "off" } } }
+		}
+	],
 	"formatter": {
 		"enabled": true,
 		"indentStyle": "tab",

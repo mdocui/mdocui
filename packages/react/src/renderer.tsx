@@ -1,8 +1,9 @@
 import type { ASTNode, ComponentNode, ComponentRegistry, ParseMeta, ProseNode } from '@mdocui/core'
-import { groupButtons } from '@mdocui/core'
+import { createRegistry, groupButtons } from '@mdocui/core'
 import React, { useMemo } from 'react'
 import { AnimateIn } from './animations'
-import type { ActionHandler, ComponentErrorEvent, ComponentMap, RendererContext } from './context'
+import type { MdocComponent } from './component'
+import type { ActionHandler, ComponentErrorEvent, RendererContext } from './context'
 import { MdocUIProvider } from './context'
 import { defaultComponents } from './defaults'
 import { MdocUIErrorBoundary } from './error-boundary'
@@ -11,8 +12,8 @@ import { ComponentShimmer } from './shimmer'
 
 export interface RendererProps {
 	nodes: ASTNode[]
-	components?: ComponentMap
-	registry?: ComponentRegistry
+	/** Your components, from component(); one with a built-in's name replaces it. */
+	components?: readonly MdocComponent[]
 	onAction?: ActionHandler
 	onError?: (event: ComponentErrorEvent) => void
 	isStreaming?: boolean
@@ -23,10 +24,15 @@ export interface RendererProps {
 	classNames?: Record<string, string>
 }
 
+// Each finished node is validated once, not on every re-render.
+// Parser nodes are immutable, so each node's props are resolved once per registry,
+// not on every render.
+const resolvedProps = new WeakMap<ComponentRegistry, WeakMap<ASTNode, Record<string, unknown>>>()
+const warnedNodes = new WeakSet<ASTNode>()
+
 export function Renderer({
 	nodes,
 	components,
-	registry,
 	onAction = noop,
 	onError,
 	isStreaming = false,
@@ -36,14 +42,31 @@ export function Renderer({
 	renderPendingComponent,
 	classNames,
 }: RendererProps) {
-	const merged = useMemo<ComponentMap>(
-		() => (components ? { ...defaultComponents, ...components } : defaultComponents),
+	const [merged, registry] = useMemo(
+		() =>
+			components?.length
+				? [
+						{
+							...defaultComponents,
+							...Object.fromEntries(components.map((c) => [c.definition.name, c.render])),
+						},
+						createRegistry(components),
+					]
+				: [defaultComponents, defaultRegistry],
 		[components],
 	)
 
 	const ctx = useMemo<RendererContext>(
-		() => ({ components: merged, onAction, onError, isStreaming, registry, contextData }),
-		[merged, onAction, onError, isStreaming, registry, contextData],
+		() => ({
+			components: merged,
+			onAction,
+			onError,
+			isStreaming,
+			registry,
+			contextData,
+			renderPendingComponent,
+		}),
+		[merged, onAction, onError, isStreaming, registry, contextData, renderPendingComponent],
 	)
 
 	const grouped = groupButtons(nodes)
@@ -53,7 +76,28 @@ export function Renderer({
 	// it streams. pendingTag only covers the moment a tag name is arriving, and
 	// goes undefined in between. Falling back to the innermost open tag keeps a
 	// placeholder up for as long as something is genuinely still being built.
-	const pendingLabel = meta?.pendingTag ?? meta?.openTags?.[meta.openTags.length - 1]
+	// Open components in nodes render themselves, so only fall back when there are none.
+	// Inside a component that waits to complete, its own placeholder already covers the rest.
+	const hasOpen = nodes.some((n) => n.type === 'component' && n.open)
+	const insideComplete =
+		hasOpen && !!meta?.openTags?.some((t) => registry.whileOpen(t) === 'complete')
+	const pendingLabel = insideComplete
+		? undefined
+		: (meta?.pendingTag ?? (hasOpen ? undefined : meta?.openTags?.[meta.openTags.length - 1]))
+
+	const placeholder =
+		isStreaming && pendingLabel && renderPendingComponent !== null ? (
+			<div key="mdocui-shimmer">
+				{renderPendingComponent ? (
+					renderPendingComponent(pendingLabel)
+				) : (
+					<ComponentShimmer pendingTag={pendingLabel} />
+				)}
+			</div>
+		) : null
+	// A tag arriving inside an open component belongs inside it, not after it.
+	const host = placeholder ? innermostOpen(nodes) : undefined
+	const pending = host ? { host, placeholder } : undefined
 
 	return (
 		<MdocUIProvider value={ctx}>
@@ -75,20 +119,29 @@ export function Renderer({
 					}
 					const nodeKey =
 						item.node.type === 'component' ? `${item.node.name}-${idx}` : `prose-${idx}`
-					return renderNode(item.node, nodeKey, ctx, renderProse, classNames)
+					return renderNode(item.node, nodeKey, ctx, renderProse, classNames, pending)
 				})}
-				{isStreaming && pendingLabel && renderPendingComponent !== null && (
-					<div key="mdocui-shimmer">
-						{renderPendingComponent ? (
-							renderPendingComponent(pendingLabel)
-						) : (
-							<ComponentShimmer pendingTag={pendingLabel} />
-						)}
-					</div>
-				)}
+				{!host && placeholder}
 			</div>
 		</MdocUIProvider>
 	)
+}
+
+interface Pending {
+	host: ComponentNode
+	placeholder: React.ReactNode
+}
+
+/** The deepest component still open at the end of the stream. */
+function innermostOpen(nodes: ASTNode[]): ComponentNode | undefined {
+	let host: ComponentNode | undefined
+	let list = nodes
+	for (;;) {
+		const last = list[list.length - 1]
+		if (last?.type !== 'component' || !last.open) return host
+		host = last
+		list = last.children
+	}
 }
 
 function renderNode(
@@ -97,9 +150,10 @@ function renderNode(
 	ctx: RendererContext,
 	renderProse?: (content: string, key: string) => React.ReactNode,
 	classNames?: Record<string, string>,
+	pending?: Pending,
 ): React.ReactNode {
 	if (node.type === 'prose') return renderProseNode(node, key, renderProse)
-	return renderComponentNode(node, key, ctx, renderProse, classNames)
+	return renderComponentNode(node, key, ctx, renderProse, classNames, pending)
 }
 
 function renderProseNode(
@@ -119,24 +173,49 @@ function renderComponentNode(
 	ctx: RendererContext,
 	renderProse?: (content: string, key: string) => React.ReactNode,
 	classNames?: Record<string, string>,
+	pending?: Pending,
 ): React.ReactNode {
 	const Component = ctx.components[node.name]
 	if (!Component) return null
 
-	if (ctx.registry && !ctx.isStreaming && ctx.registry.has(node.name)) {
+	if (node.open && ctx.registry.whileOpen(node.name) === 'complete') {
+		if (ctx.renderPendingComponent === null) return null
+		return (
+			<React.Fragment key={key}>
+				{ctx.renderPendingComponent ? (
+					ctx.renderPendingComponent(node.name)
+				) : (
+					<ComponentShimmer pendingTag={node.name} />
+				)}
+			</React.Fragment>
+		)
+	}
+
+	let cache = resolvedProps.get(ctx.registry)
+	if (!cache) {
+		cache = new WeakMap()
+		resolvedProps.set(ctx.registry, cache)
+	}
+	let props = cache.get(node)
+	if (!props) {
+		props = ctx.registry.resolveProps(node.name, node.props) ?? node.props
+		cache.set(node, props)
+	}
+
+	if (!ctx.isStreaming && ctx.registry.has(node.name) && !warnedNodes.has(node)) {
+		warnedNodes.add(node)
 		const validation = ctx.registry.validate(node.name, node.props)
 		if (!validation.valid) {
 			console.warn(`[mdocui] <${node.name}> invalid props:`, validation.errors.join(', '))
 		}
 	}
 
-	const children =
-		node.children.length > 0
-			? node.children.map((child, i) => {
-					const childId = child.type === 'component' ? `${child.name}-${i}` : `p-${i}`
-					return renderNode(child, `${key}-${childId}`, ctx, renderProse, classNames)
-				})
-			: undefined
+	const rendered = node.children.map((child, i) => {
+		const childId = child.type === 'component' ? `${child.name}-${i}` : `p-${i}`
+		return renderNode(child, `${key}-${childId}`, ctx, renderProse, classNames, pending)
+	})
+	if (pending?.host === node) rendered.push(pending.placeholder)
+	const children = rendered.length > 0 ? rendered : undefined
 
 	return (
 		<div key={key} style={{ display: 'contents' }}>
@@ -145,14 +224,15 @@ function renderComponentNode(
 					componentName={node.name}
 					resetKey={key}
 					onError={ctx.onError}
-					componentProps={node.props}
+					componentProps={props}
 				>
 					<Component
 						name={node.name}
-						props={node.props}
+						props={props}
 						className={classNames?.[node.name]}
 						onAction={ctx.onAction}
 						isStreaming={ctx.isStreaming}
+						isOpen={node.open === true}
 					>
 						{children}
 					</Component>
@@ -163,3 +243,5 @@ function renderComponentNode(
 }
 
 function noop() {}
+
+const defaultRegistry = createRegistry()

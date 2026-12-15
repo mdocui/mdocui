@@ -1,0 +1,68 @@
+{
+	"name": "@mdocui/langchain",
+	"version": "0.9.0",
+	"description": "Stream LangChain and LangGraph output into mdocUI renderers",
+	"type": "module",
+	"main": "./dist/index.cjs",
+	"module": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"import": {
+				"types": "./dist/index.d.ts",
+				"default": "./dist/index.js"
+			},
+			"require": {
+				"types": "./dist/index.d.cts",
+				"default": "./dist/index.cjs"
+			}
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"build": "tsup",
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"clean": "rm -rf dist",
+		"typecheck": "tsc --noEmit -p tsconfig.test.json"
+	},
+	"peerDependencies": {
+		"@langchain/core": "^1.0.0"
+	},
+	"devDependencies": {
+		"@langchain/core": "~1.5.4",
+		"@langchain/langgraph": "~1.8.0",
+		"@langchain/langgraph-sdk": "~1.18.1",
+		"tsup": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:",
+		"zod": "catalog:",
+		"@mdocui/react": "workspace:^",
+		"@mdocui/web-components": "workspace:^",
+		"@types/react": "^19.3.3"
+	},
+	"homepage": "https://mdocui.github.io",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/mdocui/mdocui",
+		"directory": "packages/langchain"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"keywords": [
+		"langchain",
+		"langgraph"
+	],
+	"dependencies": {
+		"@mdocui/core": "workspace:^"
+	},
+	"peerDependenciesMeta": {
+		"@langchain/core": {
+			"optional": true
+		}
+	}
+}

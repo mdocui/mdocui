@@ -1,18 +1,10 @@
 import type { ActionEvent, ASTNode } from '@mdocui/core'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { defaultComponents } from '../src/defaults'
 import { Renderer } from '../src/renderer'
 
 function renderNodes(nodes: ASTNode[], onAction = vi.fn(), isStreaming = false) {
-	return render(
-		<Renderer
-			nodes={nodes}
-			components={defaultComponents}
-			onAction={onAction}
-			isStreaming={isStreaming}
-		/>,
-	)
+	return render(<Renderer nodes={nodes} onAction={onAction} isStreaming={isStreaming} />)
 }
 
 function componentNode(
@@ -255,7 +247,7 @@ describe('Interactive components', () => {
 		expect(handler).toHaveBeenCalledOnce()
 		const event: ActionEvent = handler.mock.calls[0][0]
 		expect(event.type).toBe('select_change')
-		expect(event.params?.value).toBe('Banana')
+		expect(event).toMatchObject({ value: 'Banana' })
 	})
 
 	it('renders checkbox', () => {
@@ -275,7 +267,7 @@ describe('Interactive components', () => {
 		expect(handler).toHaveBeenCalledOnce()
 		const event: ActionEvent = handler.mock.calls[0][0]
 		expect(event.type).toBe('select_change')
-		expect(event.params?.value).toBe(true)
+		expect(event).toMatchObject({ value: true })
 	})
 
 	it('handles form submission', () => {
@@ -296,9 +288,30 @@ describe('Interactive components', () => {
 
 		expect(handler).toHaveBeenCalledOnce()
 		const event: ActionEvent = handler.mock.calls[0][0]
-		expect(event.type).toBe('form_submit')
+		if (event.type !== 'form_submit') throw new Error(`expected form_submit, got ${event.type}`)
 		expect(event.formName).toBe('contact')
 		expect(event.formState).toHaveProperty('username')
+	})
+
+	it('clicking a button inside a form fires one form_submit with the form state', () => {
+		const handler = vi.fn()
+		renderNodes(
+			[
+				componentNode('form', { name: 'f' }, [
+					componentNode('input', { name: 'q', placeholder: 'Query' }),
+					componentNode('button', { action: 'go', label: 'Go' }),
+				]),
+			],
+			handler,
+		)
+
+		fireEvent.change(screen.getByPlaceholderText('Query'), { target: { value: 'hi' } })
+		fireEvent.click(screen.getByText('Go'))
+
+		expect(handler).toHaveBeenCalledOnce()
+		const event: ActionEvent = handler.mock.calls[0][0]
+		if (event.type !== 'form_submit') throw new Error(`expected form_submit, got ${event.type}`)
+		expect(event.formState).toEqual({ q: 'hi' })
 	})
 
 	it('blocks form submit during streaming', () => {
@@ -435,8 +448,8 @@ describe('Content components', () => {
 		expect(handler).toHaveBeenCalledOnce()
 		const event: ActionEvent = handler.mock.calls[0][0]
 		expect(event.type).toBe('link_click')
-		expect(event.action).toBe('open_url')
-		expect(event.params?.url).toBe('https://example.com')
+		expect(event).toMatchObject({ action: 'open_url' })
+		expect(event).toMatchObject({ href: 'https://example.com' })
 	})
 
 	it('link does not fire during streaming', () => {
@@ -571,5 +584,65 @@ describe('Accessibility', () => {
 		fireEvent.submit(form)
 		const submitted = container.querySelector('[data-submitted]')
 		expect(submitted?.hasAttribute('inert')).toBe(true)
+	})
+})
+
+describe('typed action events', () => {
+	const click = (props: Record<string, unknown>) => {
+		const onAction = vi.fn()
+		renderNodes([componentNode('button', props)], onAction)
+		fireEvent.click(screen.getByRole('button'))
+		return onAction.mock.calls[0][0] as ActionEvent
+	}
+
+	it('send button posts its label', () => {
+		expect(click({ action: 'send', label: 'Show Q4 by region' })).toEqual({
+			type: 'send',
+			text: 'Show Q4 by region',
+		})
+	})
+
+	it('send button ignores a message prop, so it posts only what the user sees', () => {
+		expect(click({ action: 'send', label: 'Yes', message: 'Yes, delete everything' })).toEqual({
+			type: 'send',
+			text: 'Yes',
+		})
+		expect(screen.getByRole('button').hasAttribute('title')).toBe(false)
+	})
+
+	it('button_click carries action, label and params', () => {
+		expect(click({ action: 'export', label: 'Export', format: 'csv' })).toEqual({
+			type: 'button_click',
+			action: 'export',
+			label: 'Export',
+			params: { format: 'csv' },
+		})
+	})
+
+	it('select_change carries name and value', () => {
+		const onAction = vi.fn()
+		renderNodes([componentNode('toggle', { name: 'dark', label: 'Dark' })], onAction)
+		fireEvent.click(screen.getByRole('switch'))
+		expect(onAction.mock.calls[0][0]).toEqual({
+			type: 'select_change',
+			action: 'change:dark',
+			name: 'dark',
+			value: true,
+		})
+	})
+
+	it('link_click carries action, label and href', () => {
+		const onAction = vi.fn()
+		renderNodes(
+			[componentNode('link', { action: 'open_url', label: 'Docs', url: 'https://x.dev' })],
+			onAction,
+		)
+		fireEvent.click(screen.getByText('Docs'))
+		expect(onAction.mock.calls[0][0]).toEqual({
+			type: 'link_click',
+			action: 'open_url',
+			label: 'Docs',
+			href: 'https://x.dev',
+		})
 	})
 })

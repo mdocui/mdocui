@@ -1,8 +1,7 @@
 import type { ActionEvent, ComponentRegistry } from '@mdocui/core'
-import { createContext, useContext } from 'react'
+import { createContext, use } from 'react'
 
 export type ActionHandler = (event: ActionEvent) => void
-export type ComponentMap = Record<string, React.ComponentType<ComponentProps>>
 
 export interface ComponentErrorEvent {
 	componentName: string
@@ -10,30 +9,33 @@ export interface ComponentErrorEvent {
 	props: Record<string, unknown>
 }
 
-export interface ComponentProps {
+export interface ComponentProps<P = Record<string, unknown>> {
 	name: string
-	props: Record<string, unknown>
+	props: P
 	children?: React.ReactNode
 	className?: string
 	onAction: ActionHandler
 	isStreaming: boolean
+	/** True while the component's closing tag has not arrived yet. */
+	isOpen: boolean
 }
 
 export interface RendererContext {
-	components: ComponentMap
+	components: Record<string, React.ComponentType<ComponentProps>>
 	onAction: ActionHandler
 	isStreaming: boolean
-	registry?: ComponentRegistry
+	registry: ComponentRegistry
 	contextData?: Record<string, unknown>
 	onError?: (event: ComponentErrorEvent) => void
+	renderPendingComponent?: ((pendingTag?: string) => React.ReactNode) | null
 }
 
 const MdocUIContext = createContext<RendererContext | null>(null)
 
-export const MdocUIProvider = MdocUIContext.Provider
+export const MdocUIProvider = MdocUIContext
 
 export function useMdocUI(): RendererContext {
-	const ctx = useContext(MdocUIContext)
+	const ctx = use(MdocUIContext)
 	if (!ctx) throw new Error('useMdocUI must be used inside <Renderer />')
 	return ctx
 }

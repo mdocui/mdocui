@@ -1,0 +1,54 @@
+{
+	"name": "@mdocui/ai-sdk",
+	"version": "0.9.0",
+	"description": "Vercel AI SDK adapter for mdocUI: render useChat messages as generative UI",
+	"type": "module",
+	"main": "./dist/index.js",
+	"module": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"build": "tsup",
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"clean": "rm -rf dist",
+		"typecheck": "tsc --noEmit -p tsconfig.test.json"
+	},
+	"peerDependencies": {
+		"@mdocui/react": "workspace:^",
+		"ai": "^7.0.0",
+		"react": ">=19"
+	},
+	"devDependencies": {
+		"@mdocui/core": "workspace:*",
+		"@mdocui/react": "workspace:*",
+		"@testing-library/react": "^16.3.3",
+		"@types/react": "^19.3.3",
+		"@types/react-dom": "^19.3.0",
+		"ai": "^7.1.5",
+		"jsdom": "^31.3.0",
+		"react": "^19.3.1",
+		"react-dom": "^19.3.1",
+		"tsup": "catalog:",
+		"vitest": "catalog:",
+		"zod": "catalog:"
+	},
+	"homepage": "https://mdocui.github.io",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/mdocui/mdocui",
+		"directory": "packages/ai-sdk"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
+}

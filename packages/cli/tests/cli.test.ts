@@ -46,6 +46,14 @@ describe('CLI', () => {
 		expect(fs.existsSync(path.join(tmpDir, 'generated'))).toBe(true)
 	})
 
+	it('init config feeds your own definitions into the prompt', () => {
+		run('init', tmpDir)
+		const config = fs.readFileSync(path.join(tmpDir, 'mdocui.config.ts'), 'utf-8')
+		expect(config).toContain("from '@mdocui/core'")
+		expect(config).toContain("from './src/lib/mdoc-definitions'")
+		expect(config).toContain('[...allDefinitions, ...definitions]')
+	})
+
 	it('init skips if config already exists', () => {
 		fs.writeFileSync(path.join(tmpDir, 'mdocui.config.ts'), 'existing')
 		const out = run('init', tmpDir)
@@ -81,6 +89,102 @@ export default {
 		const prompt = fs.readFileSync(path.join(tmpDir, 'out/prompt.txt'), 'utf-8')
 		expect(prompt).toContain('{% button')
 		expect(prompt).toContain('A button')
+	})
+
+	it('generate loads a .ts config that imports a sibling .ts file without an extension', () => {
+		fs.writeFileSync(
+			path.join(tmpDir, 'defs.ts'),
+			`import { defineComponent } from '${coreRoot}/packages/core/dist/index.js'
+import { z } from '${coreRoot}/node_modules/zod/index.js'
+
+export const definitions = [
+  defineComponent({
+    name: 'weather',
+    description: 'Weather for a city',
+    props: z.object({ city: z.string().describe('city') }),
+    children: 'none',
+  }),
+]
+`,
+		)
+		fs.writeFileSync(
+			path.join(tmpDir, 'mdocui.config.ts'),
+			`import { definitions } from './defs'
+
+export default { components: definitions, output: './out/prompt.txt' }
+`,
+		)
+		run('generate', tmpDir)
+		const prompt = fs.readFileSync(path.join(tmpDir, 'out/prompt.txt'), 'utf-8')
+		expect(prompt).toContain('{% weather')
+	})
+
+	it('init scaffolds a Next.js project that type-checks', () => {
+		fs.writeFileSync(path.join(tmpDir, 'package.json'), '{"dependencies":{"next":"1"}}')
+		const out = run('init', tmpDir)
+		expect(out).toContain('useMdocStream')
+
+		// A chat page written the way init's next steps describe
+		fs.writeFileSync(
+			path.join(tmpDir, 'app/page.tsx'),
+			`'use client'
+import { MdocMessage, useMdocStream } from '@/components/mdoc-message'
+
+export default function Page() {
+  const chat = useMdocStream()
+  const ask = (text: string) => chat.stream('/api/chat', { messages: [{ role: 'user', content: text }] })
+  return (
+    <>
+      <button type="button" onClick={() => ask('How did Q4 go?')}>Ask</button>
+      <MdocMessage chat={chat} onSend={ask} />
+    </>
+  )
+}
+`,
+		)
+
+		const route = fs.readFileSync(path.join(tmpDir, 'app/api/chat/route.ts'), 'utf-8')
+		// The route runs on the server, so it must not pull in the React renderer.
+		expect(route).not.toContain('@mdocui/react')
+
+		fs.mkdirSync(path.join(tmpDir, 'stubs'))
+		fs.writeFileSync(
+			path.join(tmpDir, 'stubs/next-server.d.ts'),
+			`declare module 'next/server' {
+  export class NextRequest extends Request {}
+  export const NextResponse: { json(body: unknown, init?: ResponseInit): Response }
+}
+`,
+		)
+		const types = (pkg: string) => path.join(coreRoot, 'packages', pkg, 'node_modules/@types')
+		const tsconfig = {
+			compilerOptions: {
+				strict: true,
+				noEmit: true,
+				skipLibCheck: true,
+				jsx: 'react-jsx',
+				module: 'esnext',
+				moduleResolution: 'bundler',
+				target: 'es2022',
+				lib: ['dom', 'es2022'],
+				typeRoots: [types('react'), types('cli')],
+				types: ['react', 'node'],
+				paths: {
+					'@/*': ['./src/*'],
+					'@mdocui/core': [path.join(coreRoot, 'packages/core/dist/index.d.ts')],
+					'@mdocui/react': [path.join(coreRoot, 'packages/react/dist/index.d.ts')],
+					react: [path.join(types('react'), 'react/index.d.ts')],
+					'react/jsx-runtime': [path.join(types('react'), 'react/jsx-runtime.d.ts')],
+				},
+			},
+			include: ['src', 'app', 'stubs'],
+		}
+		fs.writeFileSync(path.join(tmpDir, 'tsconfig.json'), JSON.stringify(tsconfig))
+
+		const tsc = path.join(coreRoot, 'node_modules/typescript/bin/tsc')
+		expect(() =>
+			execSync(`node ${tsc} -p tsconfig.json`, { cwd: tmpDir, encoding: 'utf-8', stdio: 'pipe' }),
+		).not.toThrow()
 	})
 
 	it('preview starts dev server', () => {

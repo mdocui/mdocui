@@ -1,3 +1,4 @@
+import { createRegistry } from '@mdocui/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ACTION_EVENT, defineMdocUI, ERROR_EVENT, type MdocUIElement } from '../src/element'
 
@@ -189,6 +190,45 @@ describe('actions', () => {
 		expect(detail.action).toBe('go')
 		expect(detail.type).toBe('button_click')
 		document.removeEventListener(ACTION_EVENT, seen)
+	})
+
+	it('clicking a button inside a form fires one form_submit with the form state', () => {
+		const el = create()
+		el.markup =
+			'{% form name="f" %}{% input name="q" label="Q" /%}{% button label="Go" action="go" /%}{% /form %}'
+		const events: CustomEvent[] = []
+		el.addEventListener(ACTION_EVENT, (e) => events.push(e as CustomEvent))
+		const input = el.querySelector('input') as HTMLInputElement
+		input.value = 'hi'
+		;(el.querySelector('button') as HTMLButtonElement).click()
+
+		expect(events).toHaveLength(1)
+		expect(events[0].detail.type).toBe('form_submit')
+		expect(events[0].detail.formState).toEqual({ q: 'hi' })
+	})
+
+	it('a standalone button inside a host page form still emits button_click', () => {
+		const host = document.createElement('form')
+		const onHostSubmit = vi.fn((e: Event) => e.preventDefault())
+		host.addEventListener('submit', onHostSubmit)
+		const el = document.createElement('mdoc-ui') as MdocUIElement
+		host.appendChild(el)
+		document.body.appendChild(host)
+		el.markup = '{% button label="Go" action="go" /%}'
+		const events: CustomEvent[] = []
+		el.addEventListener(ACTION_EVENT, (e) => events.push(e as CustomEvent))
+		;(el.querySelector('button') as HTMLButtonElement).click()
+
+		expect(onHostSubmit).not.toHaveBeenCalled()
+		expect(events.map((e) => e.detail.type)).toEqual(['button_click'])
+		host.remove()
+	})
+
+	it('buttons in an mdocUI form are real submit buttons', () => {
+		const el = create()
+		el.markup =
+			'{% form name="f" %}{% input name="q" label="Q" /%}{% button label="Go" action="go" /%}{% /form %}'
+		expect((el.querySelector('button') as HTMLButtonElement).type).toBe('submit')
 	})
 
 	it('emits form state on submit', () => {
@@ -409,6 +449,23 @@ describe('streaming without flicker', () => {
 		expect(el.querySelector('p')?.firstChild).toBe(textNode)
 	})
 
+	it('keeps a streamed component working once it closes', () => {
+		const el = create()
+		const doc =
+			'{% tabs labels=["One","Two","Three"] %}{% tab label="One" %}first{% /tab %}{% tab label="Two" %}second{% /tab %}{% tab label="Three" %}third{% /tab %}{% /tabs %}'
+		for (const c of doc) el.push(c)
+		el.done()
+		const tabsEls = Array.from(el.querySelectorAll('[role="tab"]')) as HTMLElement[]
+		const shown = () =>
+			Array.from(el.querySelectorAll('[role="tabpanel"]'))
+				.filter((p) => !(p as HTMLElement).hidden)
+				.map((p) => p.textContent)
+		tabsEls[2].click()
+		expect(shown()).toEqual(['third'])
+		tabsEls[0].click()
+		expect(shown()).toEqual(['first'])
+	})
+
 	it('still replaces when the tag actually changes', () => {
 		const el = create()
 		el.push('plain text')
@@ -421,6 +478,18 @@ describe('streaming without flicker', () => {
 })
 
 describe('pending component placeholder', () => {
+	it('shows it inside the open component the tag is arriving in', () => {
+		const el = create()
+		el.push('{% card title="C" %}x')
+		el.push('{% chart ')
+		const card = el.querySelector('[data-mdocui-card]') as HTMLElement
+		expect(card.querySelector('[data-mdocui-shimmer]')).not.toBeNull()
+		expect(el.querySelectorAll('[data-mdocui-shimmer]')).toHaveLength(1)
+		el.push('type="bar" labels=["a"] values=[1] /%}more{% /card %}')
+		el.done()
+		expect(el.querySelectorAll('[data-mdocui-shimmer]')).toHaveLength(0)
+	})
+
 	it('shows a placeholder while a tag name is arriving', () => {
 		const el = create()
 		el.push('{% chart ')
@@ -430,34 +499,167 @@ describe('pending component placeholder', () => {
 		)
 	})
 
-	it('keeps the placeholder up while a body is still streaming', () => {
+	it('shows an open body as it streams instead of a placeholder', () => {
 		const el = create()
 		el.push('{% card title="C" %}')
-		// the card is not a node yet, so without this the pane would sit empty
-		expect(el.querySelector('[data-mdocui-shimmer]')).not.toBeNull()
+		expect(el.querySelector('[data-mdocui-card]')).not.toBeNull()
 		el.push('some body text that goes on')
-		expect(el.querySelector('[data-mdocui-shimmer]')).not.toBeNull()
-		expect(el.querySelector('[data-mdocui-shimmer]')?.getAttribute('data-pending-tag')).toBe('card')
+		expect(el.querySelector('[data-mdocui-card]')?.textContent).toContain('some body text')
+		expect(el.querySelector('[data-mdocui-shimmer]')).toBeNull()
 	})
 
-	it('names the innermost thing being built', () => {
+	it('nests open bodies inside each other', () => {
 		const el = create()
 		el.push('{% card title="C" %}{% grid cols=2 %}')
-		expect(el.querySelector('[data-mdocui-shimmer]')?.getAttribute('data-pending-tag')).toBe('grid')
+		expect(el.querySelector('[data-mdocui-card] [data-open="true"]')).not.toBeNull()
 	})
 
 	it('removes the placeholder once everything closes', () => {
 		const el = create()
-		el.push('{% card title="C" %}body')
+		el.push('{% card title="C" %}{% chart ')
 		expect(el.querySelector('[data-mdocui-shimmer]')).not.toBeNull()
-		el.push('{% /card %}')
+		el.push('type="bar" labels=["A"] values=[1] /%}{% /card %}')
 		el.done()
 		expect(el.querySelector('[data-mdocui-shimmer]')).toBeNull()
 	})
 
 	it('keeps the placeholder last so finished content stays above it', () => {
 		const el = create()
-		el.push('intro text\n\n{% card title="C" %}')
+		el.push('intro text\n\n{% chart ')
 		expect(el.lastElementChild?.getAttribute('data-mdocui-shimmer')).toBe('true')
+	})
+})
+
+describe('open components while streaming', () => {
+	it('open card renders its children so far', () => {
+		const el = create()
+		el.push('{% card title="C" %}Hello there')
+		const card = el.querySelector('[data-mdocui-card]') as HTMLElement
+		expect(card).toBeTruthy()
+		expect(card.getAttribute('data-open')).toBe('true')
+		expect(card.textContent).toContain('Hello there')
+	})
+
+	it('open form shows the shimmer, not the form', () => {
+		const el = create()
+		el.push('{% form name="f" %}{% input name="q" label="Q" /%}')
+		expect(el.querySelector('form')).toBeNull()
+		expect(el.querySelectorAll('[data-mdocui-shimmer][data-pending-tag="form"]')).toHaveLength(1)
+	})
+
+	it('nested complete-only child shows skeleton inside progressive parent', () => {
+		const el = create()
+		el.push('{% card title="C" %}intro{% form name="f" %}{% input name="q')
+		const card = el.querySelector('[data-mdocui-card]') as HTMLElement
+		expect(card.textContent).toContain('intro')
+		expect(card.querySelector('[data-mdocui-shimmer][data-pending-tag="form"]')).toBeTruthy()
+		expect(el.querySelectorAll('[data-mdocui-shimmer]')).toHaveLength(1)
+		expect(el.querySelector('form')).toBeNull()
+	})
+
+	it('drops data-open once the stream is done', () => {
+		const el = create()
+		el.push('{% card title="C" %}x')
+		el.push('{% /card %}')
+		el.done()
+		const card = el.querySelector('[data-mdocui-card]') as HTMLElement
+		expect(card.hasAttribute('data-open')).toBe(false)
+		expect(el.querySelectorAll('[data-mdocui-card]')).toHaveLength(1)
+	})
+})
+
+describe('typed action events', () => {
+	const capture = (markup: string, act: (el: HTMLElement) => void) => {
+		const el = create()
+		el.markup = markup
+		const events: unknown[] = []
+		el.addEventListener(ACTION_EVENT, (e) => events.push((e as CustomEvent).detail))
+		act(el)
+		return events
+	}
+
+	it('send button posts its label', () => {
+		const events = capture('{% button action="send" label="Show Q4" /%}', (el) =>
+			el.querySelector('button')?.click(),
+		)
+		expect(events).toEqual([{ type: 'send', text: 'Show Q4' }])
+	})
+
+	it('send button ignores a message prop, so it posts only what the user sees', () => {
+		let title: boolean | undefined
+		const events = capture(
+			'{% button action="send" label="Yes" message="Yes, delete everything" /%}',
+			(el) => {
+				const button = el.querySelector('button')
+				title = button?.hasAttribute('title')
+				button?.click()
+			},
+		)
+		expect(events).toEqual([{ type: 'send', text: 'Yes' }])
+		expect(title).toBe(false)
+	})
+
+	it('button_click carries action, label and params', () => {
+		const events = capture('{% button action="export" label="Export" format="csv" /%}', (el) =>
+			el.querySelector('button')?.click(),
+		)
+		expect(events).toEqual([
+			{ type: 'button_click', action: 'export', label: 'Export', params: { format: 'csv' } },
+		])
+	})
+
+	it('select_change carries name and value', () => {
+		const events = capture('{% select name="r" label="R" options=["a","b"] /%}', (el) => {
+			const s = el.querySelector('select') as HTMLSelectElement
+			s.value = 'b'
+			s.dispatchEvent(new Event('change'))
+		})
+		expect(events).toEqual([{ type: 'select_change', action: 'change:r', name: 'r', value: 'b' }])
+	})
+
+	it('link_click carries action, label and href', () => {
+		const events = capture('{% link action="open_url" label="Docs" url="https://x.dev" /%}', (el) =>
+			(el.querySelector('a') as HTMLAnchorElement).click(),
+		)
+		expect(events).toEqual([
+			{ type: 'link_click', action: 'open_url', label: 'Docs', href: 'https://x.dev' },
+		])
+	})
+
+	it('form_submit carries formName and formState only', () => {
+		const events = capture(
+			'{% form name="f" action="save" %}{% input name="q" label="Q" /%}{% /form %}',
+			(el) => (el.querySelector('form') as HTMLFormElement).requestSubmit(),
+		)
+		expect(events).toEqual([
+			{ type: 'form_submit', action: 'save', formName: 'f', formState: { q: '' } },
+		])
+	})
+})
+
+describe('props', () => {
+	it('a quoted "false" flag leaves a button enabled', () => {
+		const el = create()
+		el.markup = '{% button label="Go" disabled="false" /%}'
+		expect((el.querySelector('button') as HTMLButtonElement).disabled).toBe(false)
+	})
+
+	it('a button streamed in looks enabled once the stream ends', () => {
+		const el = create()
+		el.push('{% button label="Go" action="go" /%}')
+		el.done()
+		const button = el.querySelector('button') as HTMLButtonElement
+		expect(button.disabled).toBe(false)
+		expect(button.hasAttribute('data-disabled')).toBe(false)
+		expect(button.style.opacity).toBe('1')
+		expect(button.style.cursor).toBe('pointer')
+	})
+
+	it('skips a component with invalid props when the registry does not coerce', () => {
+		const el = create()
+		el.registry = createRegistry([], { coerce: false })
+		el.markup = 'before{% progress value="lots" /%}after'
+		expect(el.querySelector('[role="progressbar"]')).toBeNull()
+		expect(el.textContent).toContain('after')
 	})
 })

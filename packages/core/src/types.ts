@@ -1,11 +1,17 @@
 import type { z } from 'zod'
 
-export interface ComponentDefinition {
+export interface ComponentDefinition<S extends z.core.$ZodShape = z.core.$ZodShape> {
 	name: string
 	description: string
-	props: z.ZodObject<z.ZodRawShape>
+	props: z.ZodObject<S>
 	children?: 'none' | 'any' | string[]
 	streaming?: Record<string, boolean>
+	/**
+	 * How a body component renders before its closing tag arrives:
+	 * 'progressive' (default) renders it with the children so far,
+	 * 'complete' shows a placeholder until it closes.
+	 */
+	whileOpen?: 'progressive' | 'complete'
 }
 
 export interface ProseNode {
@@ -19,19 +25,20 @@ export interface ComponentNode {
 	props: Record<string, unknown>
 	children: ASTNode[]
 	selfClosing: boolean
+	/** Set while the closing tag has not arrived yet (see StreamingParser.getSnapshot). */
+	open?: true
 }
 
 export type ASTNode = ProseNode | ComponentNode
 
-export interface ActionEvent {
-	type: 'button_click' | 'form_submit' | 'select_change' | 'link_click'
-	action: string
-	label?: string
-	formName?: string
-	formState?: Record<string, unknown>
-	tagName: string
-	params?: Record<string, unknown>
-}
+/** What an interactive component reports. Narrow on `type` to read its fields. */
+export type ActionEvent =
+	| { type: 'button_click'; action: string; label: string; params?: Record<string, unknown> }
+	| { type: 'form_submit'; action: string; formName: string; formState: Record<string, unknown> }
+	| { type: 'select_change'; action: string; name: string; value: string | boolean }
+	| { type: 'link_click'; action: string; label: string; href?: string }
+	/** A button with action="send": post `text` as the user's next message. */
+	| { type: 'send'; text: string }
 
 export interface ComponentGroup {
 	name: string

@@ -35,20 +35,29 @@ function detectFramework(cwd: string): DetectedProject {
 
 // ── File templates ─────────────────────────────────────────
 
-function registryTemplate(): string {
-	return `import { createDefaultRegistry } from '@mdocui/react'
+function definitionsTemplate(): string {
+	return `import type { ComponentDefinition } from '@mdocui/core'
 
-// Pre-built registry with all 24 built-in mdocUI components:
+// Your own component definitions. The 24 built-ins are always included:
 //   Layout:      stack, grid, card, divider, accordion, tabs, tab
 //   Interactive: button, button-group, input, textarea, select, checkbox, toggle, form
 //   Data:        chart, table, stat, progress
 //   Content:     callout, badge, image, code-block, link
 //
-// To add custom components, use the ComponentRegistry API directly:
-//   import { ComponentRegistry } from '@mdocui/core'
-//   import { allDefinitions } from '@mdocui/react'
+// This file imports only @mdocui/core, so the API route can use it on the server.
+// Add definitions with defineComponent({ name, description, props, children }),
+// then give each one a renderer in mdoc-components.ts.
+export const definitions: ComponentDefinition[] = []
+`
+}
 
-export const registry = createDefaultRegistry()
+function componentsTemplate(): string {
+	return `import type { MdocComponent } from '@mdocui/react'
+
+// A renderer for each of your definitions, for example:
+//   component(weather, ({ props }) => <p>{props.city}</p>)
+// Pass a built-in's name to restyle it: component('card', MyCard)
+export const components: MdocComponent[] = []
 `
 }
 
@@ -56,14 +65,55 @@ function mdocMessageTemplate(): string {
 	return `'use client'
 
 import { useCallback, useRef } from 'react'
-import { Renderer, useRenderer, defaultComponents } from '@mdocui/react'
+import { Renderer, useRenderer } from '@mdocui/react'
 import type { ActionHandler } from '@mdocui/react'
-import { registry } from '@/lib/mdoc-registry'
+import { components } from '@/lib/mdoc-components'
+
+/** A renderer plus stream(), which posts to your API route and renders the reply as it arrives. */
+export function useMdocStream() {
+  const renderer = useRenderer({ components })
+  const { push, done, reset } = renderer
+  const abortRef = useRef<AbortController | null>(null)
+
+  const stream = useCallback(
+    async (url: string, body: Record<string, unknown>) => {
+      abortRef.current?.abort()
+      const controller = new AbortController()
+      abortRef.current = controller
+      reset()
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        })
+        if (!res.ok || !res.body) throw new Error(\`Stream request failed: \${res.status}\`)
+
+        const reader = res.body.getReader()
+        const decoder = new TextDecoder()
+        while (true) {
+          const { done: readerDone, value } = await reader.read()
+          if (readerDone) break
+          push(decoder.decode(value, { stream: true }))
+        }
+      } finally {
+        // A newer stream() call owns the renderer now; only the latest one finishes it.
+        if (abortRef.current === controller) done()
+      }
+    },
+    [push, done, reset],
+  )
+
+  return { ...renderer, stream }
+}
 
 interface MdocMessageProps {
+  /** What useMdocStream() returns */
+  chat: ReturnType<typeof useMdocStream>
   /** Called when the user clicks a button or submits a form */
   onAction?: ActionHandler
-  /** Called when a "continue" action fires — typically sends the label as a new user message */
+  /** Called when a send action fires, with the text to post as the user's next message */
   onSend?: (message: string) => void
   /** Custom prose renderer, e.g. for markdown-to-HTML */
   renderProse?: (content: string, key: string) => React.ReactNode
@@ -71,70 +121,32 @@ interface MdocMessageProps {
   classNames?: Record<string, string>
 }
 
-export function MdocMessage({ onAction, onSend, renderProse, classNames }: MdocMessageProps) {
-  const { nodes, isStreaming, push, done, reset } = useRenderer({ registry })
-  const abortRef = useRef<AbortController | null>(null)
-
+export function MdocMessage({ chat, onAction, onSend, renderProse, classNames }: MdocMessageProps) {
   const handleAction: ActionHandler = useCallback(
-    (action, params) => {
-      if (action === 'continue' && onSend) {
-        onSend(params?.label ?? action)
+    (event) => {
+      if (event.type === 'send' && onSend) {
+        onSend(event.text)
         return
       }
-      onAction?.(action, params)
+      onAction?.(event)
     },
     [onAction, onSend],
   )
 
-  /** Stream a response from your API endpoint */
-  const stream = useCallback(
-    async (url: string, body: Record<string, unknown>) => {
-      abortRef.current?.abort()
-      reset()
-
-      const controller = new AbortController()
-      abortRef.current = controller
-
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      })
-
-      if (!res.ok || !res.body) {
-        throw new Error(\`Stream request failed: \${res.status}\`)
-      }
-
-      const reader = res.body.getReader()
-      const decoder = new TextDecoder()
-
-      while (true) {
-        const { done: readerDone, value } = await reader.read()
-        if (readerDone) break
-        push(decoder.decode(value, { stream: true }))
-      }
-
-      done()
-    },
-    [push, done, reset],
-  )
-
   return (
     <Renderer
-      nodes={nodes}
-      components={defaultComponents}
+      nodes={chat.nodes}
+      meta={chat.meta}
+      components={components}
       onAction={handleAction}
-      isStreaming={isStreaming}
+      isStreaming={chat.isStreaming}
       renderProse={renderProse}
       classNames={classNames}
     />
   )
 }
 
-// Export the stream helper so parent components can drive it
 export type { MdocMessageProps }
-export { MdocMessage as default }
 `
 }
 
@@ -144,20 +156,21 @@ function envExampleTemplate(): string {
 
 # Anthropic (Claude)
 ANTHROPIC_API_KEY=
+# ANTHROPIC_MODEL=claude-sonnet-5-5
 
 # OpenAI
 OPENAI_API_KEY=
+# OPENAI_MODEL=gpt-6.3-astra
 `
 }
 
 function nextjsRouteTemplate(): string {
 	return `import { type NextRequest, NextResponse } from 'next/server'
-import { generatePrompt } from '@mdocui/core'
-import { allDefinitions, defaultGroups } from '@mdocui/react'
+import { createRegistry, defaultGroups, generatePrompt } from '@mdocui/core'
+import { definitions } from '@/lib/mdoc-definitions'
 
-// Build the system prompt once at module level
-const systemPrompt = generatePrompt({
-  components: allDefinitions,
+// Build the system prompt once at module level: the built-ins plus your definitions
+const systemPrompt = generatePrompt(createRegistry(definitions), {
   groups: defaultGroups,
   preamble: 'You are a helpful assistant. Use mdocUI components to create rich, interactive responses.',
 })
@@ -188,7 +201,7 @@ async function streamAnthropic(messages: Array<{ role: string; content: string }
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify({
-      model: 'claude-sonnet-4-20250514',
+      model: process.env.ANTHROPIC_MODEL ?? 'claude-sonnet-5-5',
       max_tokens: 4096,
       system: systemPrompt,
       messages,
@@ -256,7 +269,7 @@ async function streamOpenAI(messages: Array<{ role: string; content: string }>) 
       Authorization: \`Bearer \${apiKey}\`,
     },
     body: JSON.stringify({
-      model: 'gpt-4o',
+      model: process.env.OPENAI_MODEL ?? 'gpt-6.3-astra',
       messages: [{ role: 'system', content: systemPrompt }, ...messages],
       stream: true,
     }),
@@ -311,10 +324,11 @@ async function streamOpenAI(messages: Array<{ role: string; content: string }>) 
 }
 
 function configTemplate(): string {
-	return `import { allDefinitions, defaultGroups } from '@mdocui/react'
+	return `import { allDefinitions, defaultGroups } from '@mdocui/core'
+import { definitions } from './src/lib/mdoc-definitions'
 
 export default {
-  components: allDefinitions,
+  components: [...allDefinitions, ...definitions],
   groups: defaultGroups,
   output: './generated/system-prompt.txt',
   preamble: 'You are a helpful assistant. Use mdocUI components to create rich, interactive responses.',
@@ -350,7 +364,8 @@ export async function init(cwd: string) {
 	const files: ScaffoldedFile[] = []
 
 	// Always generate these
-	files.push({ relativePath: 'src/lib/mdoc-registry.ts', content: registryTemplate() })
+	files.push({ relativePath: 'src/lib/mdoc-definitions.ts', content: definitionsTemplate() })
+	files.push({ relativePath: 'src/lib/mdoc-components.ts', content: componentsTemplate() })
 	files.push({ relativePath: 'src/components/mdoc-message.tsx', content: mdocMessageTemplate() })
 	files.push({ relativePath: '.env.example', content: envExampleTemplate() })
 	files.push({ relativePath: 'mdocui.config.ts', content: configTemplate() })
@@ -404,11 +419,13 @@ export async function init(cwd: string) {
 	console.log('    3. Generate the system prompt:')
 	console.log('       npx @mdocui/cli generate')
 	if (project.framework === 'nextjs') {
-		console.log('    4. Import <MdocMessage /> in your chat page')
-		console.log('       and call stream("/api/chat", { messages })')
+		console.log('    4. In your chat page:')
+		console.log('       const chat = useMdocStream()')
+		console.log('       chat.stream("/api/chat", { messages })')
+		console.log('       <MdocMessage chat={chat} onSend={...} />')
 	} else {
-		console.log('    4. Import <MdocMessage /> in your chat component')
-		console.log('       and wire up streaming from your backend')
+		console.log('    4. In your chat component, call useMdocStream()')
+		console.log('       and point chat.stream(url, body) at your backend')
 	}
 	console.log('')
 }

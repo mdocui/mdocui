@@ -15,7 +15,7 @@ const button = defineComponent({
 	name: 'button',
 	description: 'Clickable action button',
 	props: z.object({
-		action: z.string().describe('Action to perform — "continue" sends label as message'),
+		action: z.string().describe('Action to perform — "send" posts the label as a message'),
 		label: z.string().describe('Button text'),
 		variant: z.enum(['primary', 'secondary']).optional().describe('Visual style'),
 	}),
@@ -76,8 +76,8 @@ const chunks = [
 	'\nReview pipeline before end of quarter.',
 	'\n{% /callout %}\n\n',
 	'Want to dig deeper?\n\n',
-	'{% button action="continue" label="Show by region" /%}\n',
-	'{% button action="continue" label="Export as PDF" /%}',
+	'{% button action="send" label="Show by region" /%}\n',
+	'{% button action="send" label="Export as PDF" /%}',
 ]
 
 for (const chunk of chunks) {

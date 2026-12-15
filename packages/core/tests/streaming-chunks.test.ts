@@ -3,6 +3,7 @@ import { allDefinitions } from '../src/definitions'
 import { StreamingParser } from '../src/parser'
 import { ComponentRegistry } from '../src/registry'
 import { Tokenizer } from '../src/tokenizer'
+import type { ComponentNode } from '../src/types'
 
 /**
  * A streaming parser owes its callers one guarantee: how the input is split
@@ -148,5 +149,69 @@ describe('Tokenizer across chunk boundaries', () => {
 		t.reset()
 		const out = t.write('{% divider /%}')
 		expect(out.some((x) => x.type === 'TAG_SELF_CLOSE')).toBe(true)
+	})
+})
+
+describe('getSnapshot', () => {
+	const parserWith = (text: string) => {
+		const p = new StreamingParser({ knownTags })
+		p.write(text)
+		return p
+	}
+
+	it('includes an open card with its children so far', () => {
+		const p = parserWith('Hi {% card title="C" %}{% stat label="A" value="1" /%} more')
+		expect(p.getNodes()).toEqual([{ type: 'prose', content: 'Hi ' }])
+		expect(p.getSnapshot()).toEqual([
+			{ type: 'prose', content: 'Hi ' },
+			{
+				type: 'component',
+				name: 'card',
+				props: { title: 'C' },
+				selfClosing: false,
+				open: true,
+				children: [
+					{
+						type: 'component',
+						name: 'stat',
+						props: { label: 'A', value: '1' },
+						children: [],
+						selfClosing: true,
+					},
+					{ type: 'prose', content: ' more' },
+				],
+			},
+		])
+	})
+
+	it('nests open tags inside each other', () => {
+		const p = parserWith('{% card title="C" %}{% grid cols=2 %}x')
+		const [card] = p.getSnapshot() as ComponentNode[]
+		expect(card.name).toBe('card')
+		expect(card.open).toBe(true)
+		const grid = card.children[0] as ComponentNode
+		expect(grid.name).toBe('grid')
+		expect(grid.open).toBe(true)
+		expect(grid.children).toEqual([{ type: 'prose', content: 'x' }])
+	})
+
+	it('drops the open flag once the tag closes', () => {
+		const p = parserWith('{% card title="C" %}x{% /card %}')
+		const [card] = p.getSnapshot() as ComponentNode[]
+		expect(card.open).toBeUndefined()
+		expect(p.getSnapshot()).toEqual(p.getNodes())
+	})
+
+	it('keeps the last complete children while a child tag is mid-attribute', () => {
+		const p = parserWith('{% card title="C" %}a{% stat label="Re')
+		const [card] = p.getSnapshot() as ComponentNode[]
+		expect(card.children).toEqual([{ type: 'prose', content: 'a' }])
+	})
+
+	it('is not changed by later writes', () => {
+		const p = parserWith('{% card title="C" %}one')
+		const before = p.getSnapshot()
+		p.write(' two')
+		expect((before[0] as ComponentNode).children).toEqual([{ type: 'prose', content: 'one' }])
 	})
 })

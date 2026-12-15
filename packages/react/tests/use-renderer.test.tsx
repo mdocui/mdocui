@@ -1,18 +1,14 @@
-import { allDefinitions, ComponentRegistry } from '@mdocui/core'
+import { StreamingParser } from '@mdocui/core'
 import { act, renderHook } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { renderToString } from 'react-dom/server'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Renderer } from '../src/renderer'
 import { useRenderer } from '../src/use-renderer'
-
-function createRegistry() {
-	const registry = new ComponentRegistry()
-	registry.registerAll(allDefinitions)
-	return registry
-}
 
 describe('useRenderer', () => {
 	describe('push', () => {
 		it('sets isStreaming=true on first push', async () => {
-			const { result } = renderHook(() => useRenderer({ registry: createRegistry() }))
+			const { result } = renderHook(() => useRenderer())
 
 			await act(async () => {
 				result.current.push('Hello world')
@@ -22,7 +18,7 @@ describe('useRenderer', () => {
 		})
 
 		it('updates nodes after push via RAF', async () => {
-			const { result } = renderHook(() => useRenderer({ registry: createRegistry() }))
+			const { result } = renderHook(() => useRenderer())
 
 			await act(async () => {
 				result.current.push('Hello world')
@@ -32,7 +28,7 @@ describe('useRenderer', () => {
 		})
 
 		it('done() flushes final state and clears isStreaming', async () => {
-			const { result } = renderHook(() => useRenderer({ registry: createRegistry() }))
+			const { result } = renderHook(() => useRenderer())
 
 			await act(async () => {
 				result.current.push('Hello {% stat label="Rev" value="$1M" /%}')
@@ -48,7 +44,7 @@ describe('useRenderer', () => {
 		})
 
 		it('renders latest state when multiple pushes arrive in same frame', async () => {
-			const { result } = renderHook(() => useRenderer({ registry: createRegistry() }))
+			const { result } = renderHook(() => useRenderer())
 
 			await act(async () => {
 				result.current.push('Hello ')
@@ -66,7 +62,7 @@ describe('useRenderer', () => {
 
 	describe('replaceContent', () => {
 		it('defaults to non-streaming (flush + isStreaming=false)', () => {
-			const { result } = renderHook(() => useRenderer({ registry: createRegistry() }))
+			const { result } = renderHook(() => useRenderer())
 
 			act(() => {
 				result.current.replaceContent('Hello {% stat label="Rev" value="$1M" /%}')
@@ -78,7 +74,7 @@ describe('useRenderer', () => {
 		})
 
 		it('keeps isStreaming=true when streaming option is set', () => {
-			const { result } = renderHook(() => useRenderer({ registry: createRegistry() }))
+			const { result } = renderHook(() => useRenderer())
 
 			act(() => {
 				result.current.replaceContent('Hello {% stat label="Rev"', { streaming: true })
@@ -89,7 +85,7 @@ describe('useRenderer', () => {
 		})
 
 		it('sets pendingTag during streaming replaceContent for shimmer', () => {
-			const { result } = renderHook(() => useRenderer({ registry: createRegistry() }))
+			const { result } = renderHook(() => useRenderer())
 
 			act(() => {
 				result.current.replaceContent('Some text\n{% chart type="bar" labels=["A","B"]', {
@@ -103,7 +99,7 @@ describe('useRenderer', () => {
 		})
 
 		it('resolves after done() is called', () => {
-			const { result } = renderHook(() => useRenderer({ registry: createRegistry() }))
+			const { result } = renderHook(() => useRenderer())
 
 			act(() => {
 				result.current.replaceContent('Hello {% stat label="Rev" value="$1M" /%}', {
@@ -122,7 +118,7 @@ describe('useRenderer', () => {
 		})
 
 		it('reset() clears stuck streaming state', () => {
-			const { result } = renderHook(() => useRenderer({ registry: createRegistry() }))
+			const { result } = renderHook(() => useRenderer())
 
 			act(() => {
 				result.current.replaceContent('{% chart', { streaming: true })
@@ -139,7 +135,7 @@ describe('useRenderer', () => {
 		})
 
 		it('supports multiple replaceContent calls with streaming (AG-UI pattern)', () => {
-			const { result } = renderHook(() => useRenderer({ registry: createRegistry() }))
+			const { result } = renderHook(() => useRenderer())
 
 			// Simulate AG-UI deltas with accumulated content
 			act(() => {
@@ -169,5 +165,84 @@ describe('useRenderer', () => {
 				true,
 			)
 		})
+	})
+})
+
+describe('replaceContent with growing text', () => {
+	afterEach(() => vi.restoreAllMocks())
+
+	it('appending text writes only the new part', () => {
+		const write = vi.spyOn(StreamingParser.prototype, 'write')
+		const { result } = renderHook(() => useRenderer())
+		act(() => result.current.replaceContent('Hello', { streaming: true }))
+		act(() => result.current.replaceContent('Hello world', { streaming: true }))
+		expect(write.mock.calls.map((c) => c[0])).toEqual(['Hello', ' world'])
+		expect(result.current.nodes).toEqual([{ type: 'prose', content: 'Hello world' }])
+	})
+
+	it('re-parses when text diverges after a shared prefix', () => {
+		const { result } = renderHook(() => useRenderer())
+		act(() => result.current.replaceContent('Hello {% stat label="A"', { streaming: true }))
+		act(() => result.current.replaceContent('Hello world', { streaming: true }))
+		expect(result.current.nodes).toEqual([{ type: 'prose', content: 'Hello world' }])
+		expect(result.current.meta.pendingTag).toBeUndefined()
+	})
+
+	it('re-parses when text gets shorter', () => {
+		const { result } = renderHook(() => useRenderer())
+		act(() => result.current.replaceContent('Hello world', { streaming: true }))
+		act(() => result.current.replaceContent('Hi', { streaming: true }))
+		expect(result.current.nodes).toEqual([{ type: 'prose', content: 'Hi' }])
+	})
+
+	it('re-parses after a finished message instead of appending to it', () => {
+		const write = vi.spyOn(StreamingParser.prototype, 'write')
+		const { result } = renderHook(() => useRenderer())
+		act(() => result.current.replaceContent('Hello'))
+		act(() => result.current.replaceContent('Hello again', { streaming: true }))
+		expect(write.mock.calls.map((c) => c[0])).toEqual(['Hello', 'Hello again'])
+		expect(result.current.nodes).toEqual([{ type: 'prose', content: 'Hello again' }])
+	})
+
+	it('re-parses after done() instead of appending to a flushed parser', () => {
+		const { result } = renderHook(() => useRenderer())
+		act(() => result.current.replaceContent('A {% stat label="R"', { streaming: true }))
+		act(() => result.current.done())
+		act(() => result.current.replaceContent('A {% stat label="R" value="1" /%}'))
+		expect(result.current.nodes.some((n) => n.type === 'component' && n.name === 'stat')).toBe(true)
+		expect(result.current.nodes.some((n) => n.type === 'prose' && n.content.includes('{%'))).toBe(
+			false,
+		)
+	})
+
+	it('finishes a streamed message by appending the rest', () => {
+		const { result } = renderHook(() => useRenderer())
+		act(() => result.current.replaceContent('A {% stat label="R"', { streaming: true }))
+		act(() => result.current.replaceContent('A {% stat label="R" value="1" /%}'))
+		expect(result.current.isStreaming).toBe(false)
+		expect(result.current.nodes.some((n) => n.type === 'component' && n.name === 'stat')).toBe(true)
+	})
+})
+
+describe('initial content', () => {
+	it('renders initial content on the first render, including on the server', () => {
+		function View() {
+			const r = useRenderer({ initialContent: 'Hello {% stat label="A" value="1" /%}' })
+			return <Renderer nodes={r.nodes} meta={r.meta} isStreaming={r.isStreaming} />
+		}
+		const html = renderToString(<View />)
+		expect(html).toContain('Hello')
+		expect(html).toContain('data-mdocui-stat')
+	})
+
+	it('streaming initial content shows open components and keeps appending', () => {
+		const write = vi.spyOn(StreamingParser.prototype, 'write')
+		const { result } = renderHook(() =>
+			useRenderer({ initialContent: '{% card title="C" %}one', initialStreaming: true }),
+		)
+		expect(result.current.isStreaming).toBe(true)
+		expect(result.current.nodes[0]).toMatchObject({ name: 'card', open: true })
+		act(() => result.current.replaceContent('{% card title="C" %}one two', { streaming: true }))
+		expect(write.mock.calls.map((c) => c[0])).toEqual(['{% card title="C" %}one', ' two'])
 	})
 })

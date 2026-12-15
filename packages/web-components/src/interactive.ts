@@ -1,4 +1,4 @@
-import type { ActionEvent } from '@mdocui/core'
+import { type ActionEvent, buttonEvent } from '@mdocui/core'
 import { append } from './dom'
 
 export interface InteractiveArgs {
@@ -18,13 +18,19 @@ export function markStreamDisabled(el: HTMLInputElement | HTMLSelectElement): vo
 	el.setAttribute('data-mdocui-stream-disabled', 'true')
 }
 
-/** Undo the above. Controls disabled for other reasons stay disabled. */
+const RELEASE_EVENT = 'mdocui:release'
+
+/**
+ * Undo the above. Controls disabled for other reasons stay disabled. A control
+ * that styles its own disabled state listens for RELEASE_EVENT to restyle.
+ */
 export function releaseStreamDisabled(root: ParentNode): void {
 	for (const el of Array.from(root.querySelectorAll('[data-mdocui-stream-disabled]'))) {
 		const control = el as HTMLInputElement | HTMLSelectElement
 		control.disabled = false
 		control.removeAttribute('aria-disabled')
 		control.removeAttribute('data-mdocui-stream-disabled')
+		control.dispatchEvent(new Event(RELEASE_EVENT))
 	}
 }
 
@@ -93,18 +99,13 @@ export function button({ props, className, isStreaming, emit }: InteractiveArgs)
 		outline: 'revert',
 	})
 	sync()
+	el.addEventListener(RELEASE_EVENT, sync)
 
 	el.addEventListener('click', () => {
 		if (el.disabled) return
-		const known = new Set(['action', 'label', 'disabled', 'variant'])
-		const rest = Object.fromEntries(Object.entries(props).filter(([k]) => !known.has(k)))
-		emit({
-			type: 'button_click',
-			action,
-			label,
-			tagName: 'button',
-			...(Object.keys(rest).length > 0 && { params: rest }),
-		})
+		// A submit button's click submits its form, which emits the event.
+		if (el.type === 'submit') return
+		emit(buttonEvent(props, action, label))
 		clicked = true
 		sync()
 	})
@@ -133,8 +134,7 @@ export function link({ props, className, isStreaming, emit }: InteractiveArgs): 
 			type: 'link_click',
 			action: props.action as string,
 			label: props.label as string,
-			tagName: 'link',
-			params: url ? { url } : undefined,
+			...(url && { href: url }),
 		})
 	})
 
@@ -247,8 +247,8 @@ export function toggle({ props, className, isStreaming, emit }: InteractiveArgs)
 		emit({
 			type: 'select_change',
 			action: `change:${name}`,
-			tagName: 'toggle',
-			params: { name, value: el.checked },
+			name,
+			value: el.checked,
 		})
 	})
 
@@ -282,8 +282,8 @@ export function checkbox({ props, className, isStreaming, emit }: InteractiveArg
 		emit({
 			type: 'select_change',
 			action: `change:${name}`,
-			tagName: 'checkbox',
-			params: { name, value: el.checked },
+			name,
+			value: el.checked,
 		})
 	})
 
@@ -341,8 +341,8 @@ export function select({ props, className, isStreaming, emit, uid }: Interactive
 		emit({
 			type: 'select_change',
 			action: `change:${name}`,
-			tagName: 'select',
-			params: { name, value: el.value },
+			name,
+			value: el.value,
 		})
 	})
 
@@ -365,10 +365,16 @@ export function form({ props, className, isStreaming, emit, slot }: InteractiveA
 		el.style.gap = '12px'
 	}
 	append(el, slot)
+	// This form's own buttons submit it (also gives Enter-to-submit); nested forms keep theirs.
+	for (const b of el.querySelectorAll<HTMLButtonElement>('button[data-mdocui-button]')) {
+		if (b.closest('form') !== el) continue
+		b.type = 'submit'
+	}
 
 	let submitted = false
 	el.addEventListener('submit', (e) => {
 		e.preventDefault()
+		e.stopPropagation()
 		if (isStreaming() || submitted) return
 
 		const data = new FormData(el)
@@ -377,7 +383,7 @@ export function form({ props, className, isStreaming, emit, slot }: InteractiveA
 			const values = data.getAll(key)
 			state[key] = values.length === 1 ? values[0] : values
 		}
-		emit({ type: 'form_submit', action, formName, formState: state, tagName: 'form' })
+		emit({ type: 'form_submit', action, formName, formState: state })
 
 		submitted = true
 		el.setAttribute('data-submitted', 'true')

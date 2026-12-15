@@ -25,6 +25,7 @@ import { append, renderVNode } from './dom'
 import type { InteractiveArgs } from './interactive'
 import * as interactive from './interactive'
 import { renderProse } from './prose'
+import { createShimmer } from './shimmer'
 
 /** Components with no state: described once in core, rendered here. */
 const STATIC = {
@@ -58,7 +59,9 @@ const INTERACTIVE = {
 	toggle: interactive.toggle,
 } as const
 
-export type CustomRenderer = (args: InteractiveArgs & { name: string }) => Node | null
+export type CustomRenderer = (
+	args: InteractiveArgs & { name: string; isOpen: boolean },
+) => Node | null
 
 export interface RenderOptions {
 	isStreaming: () => boolean
@@ -66,6 +69,11 @@ export interface RenderOptions {
 	onError?: (name: string, error: Error, props: Record<string, unknown>) => void
 	classNames?: Record<string, string>
 	components?: Record<string, CustomRenderer>
+	whileOpen?: (name: string) => 'progressive' | 'complete'
+	/** Props to render with, or null to skip the component. Defaults to the parsed props. */
+	resolveProps?: (name: string, props: Record<string, unknown>) => Record<string, unknown> | null
+	/** A tag still arriving inside `host`: its placeholder goes at the end of host's body. */
+	pending?: { host: ASTNode; tag: string }
 }
 
 let counter = 0
@@ -82,8 +90,14 @@ export function renderNode(node: ASTNode, opts: RenderOptions): Node | null {
 
 	const component = node as ComponentNode
 	const name = component.name
-	const props = component.props ?? {}
+	const resolved = opts.resolveProps
+		? opts.resolveProps(name, component.props ?? {})
+		: (component.props ?? {})
+	if (!resolved) return null
+	const props = resolved
 	const className = opts.classNames?.[name]
+	const isOpen = component.open === true
+	if (isOpen && opts.whileOpen?.(name) === 'complete') return createShimmer(name)
 
 	// Children are rendered first so a component can place them wherever its
 	// description says, and so a failure inside one is caught with the parent.
@@ -96,6 +110,10 @@ export function renderNode(node: ASTNode, opts: RenderOptions): Node | null {
 			if (rendered) (slot as Node[]).push(rendered)
 		})
 	}
+	if (opts.pending?.host === node) {
+		slot = slot ?? []
+		slot.push(createShimmer(opts.pending.tag))
+	}
 
 	const args: InteractiveArgs = {
 		props,
@@ -106,9 +124,9 @@ export function renderNode(node: ASTNode, opts: RenderOptions): Node | null {
 		uid: nextUid,
 	}
 
-	try {
+	const build = (): Node | null => {
 		const custom = opts.components?.[name]
-		if (custom) return custom({ ...args, name })
+		if (custom) return custom({ ...args, name, isOpen })
 
 		const staticSpec = STATIC[name as keyof typeof STATIC]
 		if (staticSpec) {
@@ -116,15 +134,22 @@ export function renderNode(node: ASTNode, opts: RenderOptions): Node | null {
 			return Array.isArray(out) ? wrap(out) : out
 		}
 
-		const build = INTERACTIVE[name as keyof typeof INTERACTIVE]
-		if (build) return build(args)
+		const interactiveBuild = INTERACTIVE[name as keyof typeof INTERACTIVE]
+		return interactiveBuild ? interactiveBuild(args) : null
+	}
+
+	try {
+		return markOpen(build(), isOpen)
 	} catch (error) {
 		// One broken component must not take the rest of the message with it.
 		opts.onError?.(name, error as Error, props)
 		return null
 	}
+}
 
-	return null
+function markOpen(node: Node | null, isOpen: boolean): Node | null {
+	if (isOpen && node instanceof Element) node.setAttribute('data-open', 'true')
+	return node
 }
 
 function wrap(nodes: Node[]): Node {

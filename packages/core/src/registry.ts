@@ -1,15 +1,20 @@
 import type { z } from 'zod'
 import type { ComponentDefinition, ValidationResult } from './types'
 
-/** Type helper — returns the definition unchanged. */
-export function defineComponent(definition: ComponentDefinition): ComponentDefinition {
+/** Returns the definition unchanged, keeping its prop types. */
+export function defineComponent<S extends z.core.$ZodShape>(
+	definition: ComponentDefinition<S>,
+): ComponentDefinition<S> {
 	return definition
 }
 
+/** Props a component receives, inferred from its definition. */
+export type PropsOf<D extends ComponentDefinition<z.core.$ZodShape>> = z.infer<D['props']>
+
 export interface RegistryOptions {
 	/**
-	 * LLM-friendly mode: when validation fails, fall back to raw props
-	 * instead of rejecting. Use with z.coerce.* in definitions for best results.
+	 * When validation fails, fall back to raw props instead of rejecting.
+	 * On by default; set to false to reject invalid props.
 	 *
 	 * WARNING: When fallback activates, props bypass all type guarantees.
 	 * Component renderers must be defensive about prop types.
@@ -22,7 +27,7 @@ export class ComponentRegistry {
 	private coerce: boolean
 
 	constructor(options?: RegistryOptions) {
-		this.coerce = options?.coerce ?? false
+		this.coerce = options?.coerce ?? true
 	}
 
 	register(definition: ComponentDefinition): this {
@@ -51,8 +56,22 @@ export class ComponentRegistry {
 		return [...this.components.values()]
 	}
 
+	whileOpen(name: string): 'progressive' | 'complete' {
+		return this.components.get(name)?.whileOpen ?? 'progressive'
+	}
+
 	knownTags(): Set<string> {
 		return new Set(this.components.keys())
+	}
+
+	/**
+	 * The props to render a component with: parsed when valid (coerced, defaults
+	 * filled), the raw props when invalid and coercing, or null when invalid and
+	 * not coercing. A component the registry doesn't know gets its props as is.
+	 */
+	resolveProps(tagName: string, props: Record<string, unknown>): Record<string, unknown> | null {
+		if (!this.components.has(tagName)) return props
+		return this.validate(tagName, props).props ?? null
 	}
 
 	validate(tagName: string, props: Record<string, unknown>): ValidationResult {
@@ -66,16 +85,10 @@ export class ComponentRegistry {
 			return { valid: true, errors: [], props: result.data as Record<string, unknown> }
 		}
 
-		// In coerce mode, fall back to raw props instead of rejecting
-		if (this.coerce) {
-			return { valid: true, errors: [], props }
-		}
-
-		return {
-			valid: false,
-			errors: result.error.issues.map(
-				(issue: z.ZodIssue) => `${issue.path.join('.')}: ${issue.message}`,
-			),
-		}
+		const errors = result.error.issues.map(
+			(issue: z.ZodIssue) => `${issue.path.join('.')}: ${issue.message}`,
+		)
+		// In coerce mode the errors are still reported, with the raw props to render with
+		return this.coerce ? { valid: false, errors, props } : { valid: false, errors }
 	}
 }

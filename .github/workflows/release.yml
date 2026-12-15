@@ -27,9 +27,15 @@ jobs:
       - run: pnpm build
       - run: pnpm test
 
-      - run: pnpm -r publish --access public --no-git-checks
+      # A prerelease tag (v1.2.3-rc.0) publishes under "next", so "latest" users don't get it
+      - name: Publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          DIST_TAG=latest
+          case "$TAG" in *-*) DIST_TAG=next ;; esac
+          pnpm -r --loglevel info publish --access public --no-git-checks --tag "$DIST_TAG"
 
       - name: Get previous tag
         id: prev_tag
@@ -81,4 +87,10 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create ${{ github.ref_name }} --title "${{ github.ref_name }}" --notes "${{ steps.notes.outputs.body }}"
+          TAG: ${{ github.ref_name }}
+          # Notes come from commit messages, so they reach the shell as data, never as script
+          NOTES: ${{ steps.notes.outputs.body }}
+        run: |
+          PRERELEASE=""
+          case "$TAG" in *-*) PRERELEASE="--prerelease" ;; esac
+          gh release create "$TAG" $PRERELEASE --title "$TAG" --notes "$NOTES"

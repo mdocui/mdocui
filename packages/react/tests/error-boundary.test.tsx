@@ -1,6 +1,7 @@
 import type { ASTNode } from '@mdocui/core'
 import { render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
+import { component } from '../src/component'
 import type { ComponentProps } from '../src/context'
 import { MdocUIErrorBoundary } from '../src/error-boundary'
 import { Renderer } from '../src/renderer'
@@ -293,7 +294,9 @@ describe('Error boundary in Renderer', () => {
 		const { container } = render(
 			<Renderer
 				nodes={nodes}
-				components={{ chart: BrokenChart as unknown as React.ComponentType<ComponentProps> }}
+				components={[
+					component('chart', BrokenChart as unknown as React.ComponentType<ComponentProps>),
+				]}
 			/>,
 		)
 

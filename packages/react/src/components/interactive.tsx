@@ -1,10 +1,14 @@
 import type { ActionEvent } from '@mdocui/core'
-import { buttonGroup as buttonGroupSpec } from '@mdocui/core'
-import { useId, useState } from 'react'
+import { buttonEvent, buttonGroup as buttonGroupSpec } from '@mdocui/core'
+import { createContext, use, useId, useState } from 'react'
 import type { ComponentProps } from '../context'
 import { renderVNode } from '../render-vnode'
 
+// Lets a button know it sits inside a form, so it submits the form instead of acting alone.
+const InFormContext = createContext(false)
+
 export function Button({ props, className, onAction, isStreaming }: ComponentProps) {
+	const inForm = use(InFormContext)
 	const action = props.action as string
 	const label = props.label as string
 	const variant = (props.variant as string) ?? 'primary'
@@ -13,25 +17,17 @@ export function Button({ props, className, onAction, isStreaming }: ComponentPro
 	const themed = !!className
 
 	const isDisabled = isStreaming || disabled || clicked
+	const event = buttonEvent(props, action, label)
 
 	const handleClick = () => {
-		if (isDisabled) return
-		const knownKeys = new Set(['action', 'label', 'disabled', 'variant'])
-		const rest = Object.fromEntries(Object.entries(props).filter(([k]) => !knownKeys.has(k)))
-		const event: ActionEvent = {
-			type: 'button_click',
-			action,
-			label,
-			tagName: 'button',
-			...(Object.keys(rest).length > 0 && { params: rest }),
-		}
+		if (isDisabled || inForm) return
 		onAction(event)
 		setClicked(true)
 	}
 
 	return (
 		<button
-			type="button"
+			type={inForm ? 'submit' : 'button'}
 			className={className}
 			data-mdocui-button
 			data-variant={variant}
@@ -188,8 +184,8 @@ export function Toggle({ props, className, onAction, isStreaming }: ComponentPro
 		onAction({
 			type: 'select_change',
 			action: `change:${name}`,
-			tagName: 'toggle',
-			params: { name, value: e.target.checked },
+			name,
+			value: e.target.checked,
 		})
 	}
 
@@ -233,8 +229,8 @@ export function Select({ props, className, onAction, isStreaming }: ComponentPro
 		onAction({
 			type: 'select_change',
 			action: `change:${name}`,
-			tagName: 'select',
-			params: { name, value: e.target.value },
+			name,
+			value: e.target.value,
 		})
 	}
 
@@ -295,8 +291,8 @@ export function Checkbox({ props, className, onAction, isStreaming }: ComponentP
 		onAction({
 			type: 'select_change',
 			action: `change:${name}`,
-			tagName: 'checkbox',
-			params: { name, value: e.target.checked },
+			name,
+			value: e.target.checked,
 		})
 	}
 
@@ -331,6 +327,8 @@ export function Form({ props, className, children, onAction, isStreaming }: Comp
 
 	const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault()
+		// A nested form must not submit its parent too.
+		e.stopPropagation()
 		if (isStreaming || submitted) return
 
 		const formData = new FormData(e.currentTarget)
@@ -345,7 +343,6 @@ export function Form({ props, className, children, onAction, isStreaming }: Comp
 			action,
 			formName,
 			formState: state,
-			tagName: 'form',
 		}
 		onAction(event)
 		setSubmitted(true)
@@ -362,7 +359,7 @@ export function Form({ props, className, children, onAction, isStreaming }: Comp
 				data-name={formName}
 				data-submitted
 				aria-hidden="true"
-				{...{ inert: 'true' }}
+				inert
 				style={
 					themed
 						? { opacity: 0.5, pointerEvents: 'none' }
@@ -389,7 +386,7 @@ export function Form({ props, className, children, onAction, isStreaming }: Comp
 			onSubmit={handleSubmit}
 			style={themed ? undefined : { display: 'flex', flexDirection: 'column', gap: '12px' }}
 		>
-			{children}
+			<InFormContext value={true}>{children}</InFormContext>
 		</form>
 	)
 }

@@ -1,6 +1,6 @@
 {
 	"name": "@mdocui/core",
-	"version": "0.8.1",
+	"version": "0.9.0",
 	"description": "Streaming Markdoc parser, component registry, and system prompt generator for LLM generative UI",
 	"type": "module",
 	"main": "./dist/index.cjs",
@@ -25,7 +25,8 @@
 		"build": "tsup",
 		"test": "vitest run",
 		"test:watch": "vitest",
-		"clean": "rm -rf dist"
+		"clean": "rm -rf dist",
+		"typecheck": "tsc --noEmit -p tsconfig.test.json"
 	},
 	"dependencies": {
 		"zod": "catalog:"
