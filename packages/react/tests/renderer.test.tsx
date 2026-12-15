@@ -422,6 +422,13 @@ describe('open components while streaming', () => {
 		expect(container.querySelectorAll('[data-mdocui-shimmer]')).toHaveLength(1)
 	})
 
+	it('shows the placeholder for a tag still arriving inside the open component', () => {
+		const { container } = render(<Live text={'{% card title="C" %}x{% chart '} streaming />)
+		const card = container.querySelector('[data-mdocui-card]') as HTMLElement
+		expect(card.querySelector('[data-mdocui-shimmer]')).not.toBeNull()
+		expect(container.querySelectorAll('[data-mdocui-shimmer]')).toHaveLength(1)
+	})
+
 	it('isOpen is false once the stream is done', () => {
 		const seen: boolean[] = []
 		const Card = ({ isOpen, children }: ComponentProps) => {

@@ -9,7 +9,7 @@ export function buttonEvent(
 	label: string,
 ): ActionEvent {
 	// A send button posts its own label, so the user only ever sends what they can see.
-	if (action === 'send') return { type: 'send', text: label }
+	if (action === 'send' && label?.trim()) return { type: 'send', text: label }
 	const rest = Object.fromEntries(Object.entries(props).filter(([k]) => !BUTTON_KEYS.has(k)))
 	return {
 		type: 'button_click',

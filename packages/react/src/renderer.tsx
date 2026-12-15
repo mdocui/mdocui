@@ -85,6 +85,20 @@ export function Renderer({
 		? undefined
 		: (meta?.pendingTag ?? (hasOpen ? undefined : meta?.openTags?.[meta.openTags.length - 1]))
 
+	const placeholder =
+		isStreaming && pendingLabel && renderPendingComponent !== null ? (
+			<div key="mdocui-shimmer">
+				{renderPendingComponent ? (
+					renderPendingComponent(pendingLabel)
+				) : (
+					<ComponentShimmer pendingTag={pendingLabel} />
+				)}
+			</div>
+		) : null
+	// A tag arriving inside an open component belongs inside it, not after it.
+	const host = placeholder ? innermostOpen(nodes) : undefined
+	const pending = host ? { host, placeholder } : undefined
+
 	return (
 		<MdocUIProvider value={ctx}>
 			<div data-mdocui style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -105,20 +119,29 @@ export function Renderer({
 					}
 					const nodeKey =
 						item.node.type === 'component' ? `${item.node.name}-${idx}` : `prose-${idx}`
-					return renderNode(item.node, nodeKey, ctx, renderProse, classNames)
+					return renderNode(item.node, nodeKey, ctx, renderProse, classNames, pending)
 				})}
-				{isStreaming && pendingLabel && renderPendingComponent !== null && (
-					<div key="mdocui-shimmer">
-						{renderPendingComponent ? (
-							renderPendingComponent(pendingLabel)
-						) : (
-							<ComponentShimmer pendingTag={pendingLabel} />
-						)}
-					</div>
-				)}
+				{!host && placeholder}
 			</div>
 		</MdocUIProvider>
 	)
+}
+
+interface Pending {
+	host: ComponentNode
+	placeholder: React.ReactNode
+}
+
+/** The deepest component still open at the end of the stream. */
+function innermostOpen(nodes: ASTNode[]): ComponentNode | undefined {
+	let host: ComponentNode | undefined
+	let list = nodes
+	for (;;) {
+		const last = list[list.length - 1]
+		if (last?.type !== 'component' || !last.open) return host
+		host = last
+		list = last.children
+	}
 }
 
 function renderNode(
@@ -127,9 +150,10 @@ function renderNode(
 	ctx: RendererContext,
 	renderProse?: (content: string, key: string) => React.ReactNode,
 	classNames?: Record<string, string>,
+	pending?: Pending,
 ): React.ReactNode {
 	if (node.type === 'prose') return renderProseNode(node, key, renderProse)
-	return renderComponentNode(node, key, ctx, renderProse, classNames)
+	return renderComponentNode(node, key, ctx, renderProse, classNames, pending)
 }
 
 function renderProseNode(
@@ -149,6 +173,7 @@ function renderComponentNode(
 	ctx: RendererContext,
 	renderProse?: (content: string, key: string) => React.ReactNode,
 	classNames?: Record<string, string>,
+	pending?: Pending,
 ): React.ReactNode {
 	const Component = ctx.components[node.name]
 	if (!Component) return null
@@ -185,13 +210,12 @@ function renderComponentNode(
 		}
 	}
 
-	const children =
-		node.children.length > 0
-			? node.children.map((child, i) => {
-					const childId = child.type === 'component' ? `${child.name}-${i}` : `p-${i}`
-					return renderNode(child, `${key}-${childId}`, ctx, renderProse, classNames)
-				})
-			: undefined
+	const rendered = node.children.map((child, i) => {
+		const childId = child.type === 'component' ? `${child.name}-${i}` : `p-${i}`
+		return renderNode(child, `${key}-${childId}`, ctx, renderProse, classNames, pending)
+	})
+	if (pending?.host === node) rendered.push(pending.placeholder)
+	const children = rendered.length > 0 ? rendered : undefined
 
 	return (
 		<div key={key} style={{ display: 'contents' }}>

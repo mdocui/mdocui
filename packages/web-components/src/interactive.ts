@@ -18,13 +18,19 @@ export function markStreamDisabled(el: HTMLInputElement | HTMLSelectElement): vo
 	el.setAttribute('data-mdocui-stream-disabled', 'true')
 }
 
-/** Undo the above. Controls disabled for other reasons stay disabled. */
+const RELEASE_EVENT = 'mdocui:release'
+
+/**
+ * Undo the above. Controls disabled for other reasons stay disabled. A control
+ * that styles its own disabled state listens for RELEASE_EVENT to restyle.
+ */
 export function releaseStreamDisabled(root: ParentNode): void {
 	for (const el of Array.from(root.querySelectorAll('[data-mdocui-stream-disabled]'))) {
 		const control = el as HTMLInputElement | HTMLSelectElement
 		control.disabled = false
 		control.removeAttribute('aria-disabled')
 		control.removeAttribute('data-mdocui-stream-disabled')
+		control.dispatchEvent(new Event(RELEASE_EVENT))
 	}
 }
 
@@ -93,6 +99,7 @@ export function button({ props, className, isStreaming, emit }: InteractiveArgs)
 		outline: 'revert',
 	})
 	sync()
+	el.addEventListener(RELEASE_EVENT, sync)
 
 	el.addEventListener('click', () => {
 		if (el.disabled) return

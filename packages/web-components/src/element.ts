@@ -40,6 +40,8 @@ export class MdocUIElement extends HTMLElement {
 	private lastSignature = ''
 	private shimmer: HTMLElement | null = null
 	private streaming = false
+	// True when the placeholder is drawn inside an open component, not at the end.
+	private hostsPending = false
 
 	classNames: Record<string, string> = {}
 	components: Record<string, CustomRenderer> = {}
@@ -136,7 +138,13 @@ export class MdocUIElement extends HTMLElement {
 		// row is the unit that grows, not the individual button nodes.
 		const nodes = this.streaming ? this.parser?.getSnapshot() : this.parser?.getNodes()
 		const next = groupButtons(nodes ?? [])
+		// A tag arriving inside an open component is shown inside it, not after it.
+		const tag = this.pendingTag()
+		const host = tag ? innermostOpen(nodes ?? []) : undefined
+		const pending = host && tag ? { host, tag } : undefined
+		this.hostsPending = !!pending
 		const opts = {
+			pending,
 			whileOpen: (name: string) => this.registry.whileOpen(name),
 			resolveProps: (name: string, props: Record<string, unknown>) =>
 				this.registry.resolveProps(name, props),
@@ -150,7 +158,7 @@ export class MdocUIElement extends HTMLElement {
 		// The old tail may have grown. Once it stops changing, leave it be.
 		const lastIndex = this.renderedCount - 1
 		if (lastIndex >= 0 && next[lastIndex]) {
-			const signature = signatureOf(next[lastIndex])
+			const signature = signatureOf(next[lastIndex], pending?.tag)
 			if (signature !== this.lastSignature) {
 				this.replaceAt(lastIndex, renderItem(next[lastIndex], opts), isComponent(next[lastIndex]))
 			}
@@ -162,7 +170,7 @@ export class MdocUIElement extends HTMLElement {
 			if (el) this.appendChild(el)
 		}
 		this.renderedCount = next.length
-		this.lastSignature = next.length > 0 ? signatureOf(next[next.length - 1]) : ''
+		this.lastSignature = next.length > 0 ? signatureOf(next[next.length - 1], pending?.tag) : ''
 
 		this.syncShimmer()
 
@@ -174,12 +182,16 @@ export class MdocUIElement extends HTMLElement {
 	 * Show a placeholder for a component that has started arriving but has not
 	 * closed yet. Prose can stream as text, a half-parsed tag cannot.
 	 */
-	private syncShimmer(): void {
+	private pendingTag(): string | undefined {
 		const meta = this.streaming ? this.parser?.getMeta() : undefined
 		// Open components render in place; inside one that waits to complete, its own
 		// placeholder covers anything still arriving.
 		const insideComplete = meta?.openTags?.some((t) => this.registry.whileOpen(t) === 'complete')
-		const pending = insideComplete ? undefined : meta?.pendingTag
+		return insideComplete ? undefined : meta?.pendingTag
+	}
+
+	private syncShimmer(): void {
+		const pending = this.hostsPending ? undefined : this.pendingTag()
 
 		if (!pending) {
 			this.shimmer?.remove()
@@ -223,11 +235,24 @@ function isComponent(item: GroupedItem): boolean {
 	return item.type !== 'button-row' && item.node.type !== 'prose'
 }
 
+/** The deepest component still open at the end of the stream. */
+function innermostOpen(nodes: ASTNode[]): ASTNode | undefined {
+	let host: ASTNode | undefined
+	let list = nodes
+	for (;;) {
+		const last = list[list.length - 1]
+		if (last?.type !== 'component' || !last.open) return host
+		host = last
+		list = last.children
+	}
+}
+
 /** Cheap identity, to tell a growing item from a settled one. */
-function signatureOf(item: GroupedItem): string {
+function signatureOf(item: GroupedItem, pendingTag = ''): string {
 	if (item.type === 'button-row') return `b:${item.nodes.length}:${JSON.stringify(item.nodes)}`
 	const node = item.node
-	return node.type === 'prose' ? `p:${(node as ProseNode).content}` : JSON.stringify(node)
+	if (node.type === 'prose') return `p:${(node as ProseNode).content}`
+	return `${pendingTag}:${JSON.stringify(node)}`
 }
 
 let baseRegistered = false

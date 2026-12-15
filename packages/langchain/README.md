@@ -5,7 +5,7 @@ Stream [LangChain](https://js.langchain.com) and [LangGraph](https://langchain-a
 ## Install
 
 ```bash
-npm install @mdocui/langchain
+npm install @mdocui/langchain @mdocui/web-components @langchain/langgraph-sdk
 ```
 
 It has no runtime dependency on LangChain, so a browser app that only uses `@langchain/langgraph-sdk` doesn't bundle `@langchain/core`.

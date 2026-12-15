@@ -5,7 +5,7 @@ Stream [AG-UI](https://docs.ag-ui.com) agent runs into mdocUI renderers: the `<m
 ## Install
 
 ```bash
-npm install @mdocui/ag-ui @ag-ui/core @ag-ui/client
+npm install @mdocui/ag-ui @mdocui/web-components @ag-ui/core @ag-ui/client
 ```
 
 ## Usage

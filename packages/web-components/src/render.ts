@@ -72,6 +72,8 @@ export interface RenderOptions {
 	whileOpen?: (name: string) => 'progressive' | 'complete'
 	/** Props to render with, or null to skip the component. Defaults to the parsed props. */
 	resolveProps?: (name: string, props: Record<string, unknown>) => Record<string, unknown> | null
+	/** A tag still arriving inside `host`: its placeholder goes at the end of host's body. */
+	pending?: { host: ASTNode; tag: string }
 }
 
 let counter = 0
@@ -107,6 +109,10 @@ export function renderNode(node: ASTNode, opts: RenderOptions): Node | null {
 			const rendered = renderNode(child, opts)
 			if (rendered) (slot as Node[]).push(rendered)
 		})
+	}
+	if (opts.pending?.host === node) {
+		slot = slot ?? []
+		slot.push(createShimmer(opts.pending.tag))
 	}
 
 	const args: InteractiveArgs = {

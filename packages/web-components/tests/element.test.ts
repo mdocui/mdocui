@@ -478,6 +478,18 @@ describe('streaming without flicker', () => {
 })
 
 describe('pending component placeholder', () => {
+	it('shows it inside the open component the tag is arriving in', () => {
+		const el = create()
+		el.push('{% card title="C" %}x')
+		el.push('{% chart ')
+		const card = el.querySelector('[data-mdocui-card]') as HTMLElement
+		expect(card.querySelector('[data-mdocui-shimmer]')).not.toBeNull()
+		expect(el.querySelectorAll('[data-mdocui-shimmer]')).toHaveLength(1)
+		el.push('type="bar" labels=["a"] values=[1] /%}more{% /card %}')
+		el.done()
+		expect(el.querySelectorAll('[data-mdocui-shimmer]')).toHaveLength(0)
+	})
+
 	it('shows a placeholder while a tag name is arriving', () => {
 		const el = create()
 		el.push('{% chart ')
@@ -630,6 +642,17 @@ describe('props', () => {
 		const el = create()
 		el.markup = '{% button label="Go" disabled="false" /%}'
 		expect((el.querySelector('button') as HTMLButtonElement).disabled).toBe(false)
+	})
+
+	it('a button streamed in looks enabled once the stream ends', () => {
+		const el = create()
+		el.push('{% button label="Go" action="go" /%}')
+		el.done()
+		const button = el.querySelector('button') as HTMLButtonElement
+		expect(button.disabled).toBe(false)
+		expect(button.hasAttribute('data-disabled')).toBe(false)
+		expect(button.style.opacity).toBe('1')
+		expect(button.style.cursor).toBe('pointer')
 	})
 
 	it('skips a component with invalid props when the registry does not coerce', () => {

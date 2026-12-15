@@ -5,7 +5,7 @@ Render [Vercel AI SDK](https://ai-sdk.dev) `useChat` messages as mdocUI generati
 ## Install
 
 ```bash
-npm install @mdocui/ai-sdk @mdocui/react ai @ai-sdk/react
+npm install @mdocui/ai-sdk @mdocui/react @mdocui/core ai @ai-sdk/react
 ```
 
 Requires React 19 and AI SDK 7.
