@@ -602,6 +602,27 @@ describe('typed action events', () => {
 		})
 	})
 
+	it('send button shows the text it will post as its tooltip', () => {
+		renderNodes([
+			componentNode('button', { action: 'send', label: 'Ask', message: 'Show Q4 by region' }),
+		])
+		expect(screen.getByRole('button').getAttribute('title')).toBe('Show Q4 by region')
+	})
+
+	it('a send button inside a form gets no tooltip, since it submits the form', () => {
+		renderNodes([
+			componentNode('form', { name: 'f' }, [
+				componentNode('button', { action: 'send', label: 'Go', message: 'Hidden' }),
+			]),
+		])
+		expect(screen.getByRole('button').hasAttribute('title')).toBe(false)
+	})
+
+	it('other buttons get no tooltip', () => {
+		renderNodes([componentNode('button', { action: 'export', label: 'Export', message: 'x' })])
+		expect(screen.getByRole('button').hasAttribute('title')).toBe(false)
+	})
+
 	it('send falls back to label', () => {
 		expect(click({ action: 'send', label: 'Show more' })).toEqual({
 			type: 'send',

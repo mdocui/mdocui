@@ -555,6 +555,25 @@ describe('typed action events', () => {
 		expect(events).toEqual([{ type: 'send', text: 'Show Q4' }])
 	})
 
+	it('send button shows the text it will post as its tooltip', () => {
+		const el = create()
+		el.markup = '{% button action="send" label="Ask" message="Show Q4" /%}'
+		expect(el.querySelector('button')?.getAttribute('title')).toBe('Show Q4')
+	})
+
+	it('a send button inside a form gets no tooltip, since it submits the form', () => {
+		const el = create()
+		el.markup =
+			'{% form name="f" %}{% button action="send" label="Go" message="Hidden" /%}{% /form %}'
+		expect(el.querySelector('button')?.hasAttribute('title')).toBe(false)
+	})
+
+	it('other buttons get no tooltip', () => {
+		const el = create()
+		el.markup = '{% button action="export" label="Export" message="x" /%}'
+		expect(el.querySelector('button')?.hasAttribute('title')).toBe(false)
+	})
+
 	it('send falls back to label', () => {
 		const events = capture('{% button action="send" label="Show more" /%}', (el) =>
 			el.querySelector('button')?.click(),
