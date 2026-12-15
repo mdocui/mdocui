@@ -85,7 +85,27 @@ export default {
 
 	it('init scaffolds a Next.js project that type-checks', () => {
 		fs.writeFileSync(path.join(tmpDir, 'package.json'), '{"dependencies":{"next":"1"}}')
-		run('init', tmpDir)
+		const out = run('init', tmpDir)
+		expect(out).toContain('useMdocStream')
+
+		// A chat page written the way init's next steps describe
+		fs.writeFileSync(
+			path.join(tmpDir, 'app/page.tsx'),
+			`'use client'
+import { MdocMessage, useMdocStream } from '@/components/mdoc-message'
+
+export default function Page() {
+  const chat = useMdocStream()
+  const ask = (text: string) => chat.stream('/api/chat', { messages: [{ role: 'user', content: text }] })
+  return (
+    <>
+      <button type="button" onClick={() => ask('How did Q4 go?')}>Ask</button>
+      <MdocMessage chat={chat} onSend={ask} />
+    </>
+  )
+}
+`,
+		)
 
 		const route = fs.readFileSync(path.join(tmpDir, 'app/api/chat/route.ts'), 'utf-8')
 		// The route runs on the server, so it must not pull in the React renderer.

@@ -28,9 +28,24 @@ Creates:
 - `mdocui.config.ts` — config with all 24 component definitions
 - `src/lib/mdoc-definitions.ts` — your component definitions (server-safe, used by the API route)
 - `src/lib/mdoc-components.ts` — a React renderer for each of your definitions
-- `src/components/mdoc-message.tsx` — streaming message component using `useRenderer`
+- `src/components/mdoc-message.tsx` — `useMdocStream()`, which streams your API route's reply, and `<MdocMessage />`, which renders it
 - `.env.example` — API key placeholders
 - `src/app/api/chat/route.ts` — streaming API route (Next.js only)
+
+Then, in your chat page:
+
+```tsx
+'use client'
+import { MdocMessage, useMdocStream } from '@/components/mdoc-message'
+
+export default function Chat() {
+  const chat = useMdocStream()
+  const ask = (text: string) => chat.stream('/api/chat', { messages: [{ role: 'user', content: text }] })
+  return <MdocMessage chat={chat} onSend={ask} />
+}
+```
+
+The route streams from Anthropic by default; post `provider: 'openai'` for OpenAI. Set `ANTHROPIC_MODEL` or `OPENAI_MODEL` to change the model.
 
 ### `generate`
 
