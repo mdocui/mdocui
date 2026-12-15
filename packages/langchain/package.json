@@ -41,7 +41,7 @@
 		"zod": "catalog:",
 		"@mdocui/react": "workspace:^",
 		"@mdocui/web-components": "workspace:^",
-		"@types/react": "^19.3.0"
+		"@types/react": "^19.3.3"
 	},
 	"homepage": "https://mdocui.github.io",
 	"license": "MIT",
