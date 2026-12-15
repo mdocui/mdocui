@@ -62,7 +62,7 @@ await pipeToRenderer(await graph.stream({ messages }, { streamMode: 'messages' }
 - Only assistant text is rendered. Tool messages, tool calls, reasoning and other stream modes are skipped.
 - When an agent calls the model more than once, the answers are separated by a blank line.
 - A finished message that was already streamed is not rendered twice.
-- On a stream error, `done()` is called and the error is rethrown.
+- On a stream error, or an `error` event from a LangGraph server, `done()` is called and the error is thrown.
 - One renderer shows one answer. If parallel graph nodes stream model calls at the same time, their text interleaves; filter the stream to one node first (each `messages` item's metadata has `langgraph_node`).
 
 ## License

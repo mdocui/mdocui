@@ -128,6 +128,18 @@ describe('MdocMessage', () => {
 		expect(sendMessage).toHaveBeenCalledWith({ text: 'Show Q4' })
 	})
 
+	it('without sendMessage, a send action reaches onAction', () => {
+		const onAction = vi.fn()
+		render(
+			<MdocMessage
+				message={msg('{% button action="send" label="Show Q4" /%}')}
+				onAction={onAction}
+			/>,
+		)
+		fireEvent.click(screen.getByRole('button'))
+		expect(onAction).toHaveBeenCalledWith({ type: 'send', text: 'Show Q4' })
+	})
+
 	it('other actions reach onAction', () => {
 		const sendMessage = vi.fn()
 		const onAction = vi.fn()

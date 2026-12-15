@@ -27,6 +27,11 @@ const subscriber = agUiSubscriber((messageId) => {
   return el
 })
 
+// runAgent() resolves even when the agent reports an error, so show it yourself
+agent.subscribe({
+  onRunErrorEvent: ({ event }) => showError(event.message),
+})
+
 await agent.runAgent({}, subscriber)
 
 // A send button posts its text as the next user message and runs the agent again
@@ -38,7 +43,7 @@ chat.addEventListener(ACTION_EVENT, (e) => {
 })
 ```
 
-`agUiSubscriber` works with `agent.runAgent()`, which keeps `agent.messages` up to date and reports errors itself. To render a raw event stream instead, use `connectAgUi(events, sinkFor)`: it takes an Observable such as `agent.run(input)` or an async iterable of AG-UI events, and returns a promise that rejects on `RUN_ERROR` or a stream error.
+`agUiSubscriber` works with `agent.runAgent()`, which keeps `agent.messages` up to date. When the agent sends `RUN_ERROR`, the subscriber marks every open message done, but `runAgent()` still resolves: listen for `onRunErrorEvent` to tell the user. To render a raw event stream instead, use `connectAgUi(events, sinkFor)`: it takes an Observable such as `agent.run(input)` or an async iterable of AG-UI events, and returns a promise that rejects on `RUN_ERROR` or a stream error.
 
 In React, give each message its own renderer: `sinkFor` must return a sink right away, so look up a per-message sink you have already created rather than calling a hook inside it.
 

@@ -21,6 +21,13 @@ function messageOf(item: unknown): unknown {
 	return Array.isArray(x) ? x[0] : x
 }
 
+/** The LangGraph SDK reports a failed run as an { event: 'error' } item instead of throwing. */
+function throwIfServerError(item: unknown): void {
+	if (!item || typeof item !== 'object' || (item as { event?: unknown }).event !== 'error') return
+	const data = (item as { data?: { message?: unknown } }).data
+	throw new Error(typeof data?.message === 'string' ? data.message : 'LangGraph run failed')
+}
+
 // A LangChain message object, or the plain JSON one the LangGraph SDK streams.
 interface AiMessageLike {
 	type: string
@@ -68,6 +75,7 @@ export async function pipeToRenderer(
 	const streamed = new Set<string>()
 	try {
 		for await (const item of stream) {
+			throwIfServerError(item)
 			const message = messageOf(item)
 			if (!isAiMessage(message)) continue
 			const id = message.id

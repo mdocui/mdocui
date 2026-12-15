@@ -191,6 +191,20 @@ describe('pipeToRenderer', () => {
 		await expect(run).rejects.toThrow('network')
 		expect(log).toEqual(['<reset>', 'partial', '<done>'])
 	})
+
+	it('throws when the LangGraph server reports an error in the stream', async () => {
+		const { log, sink } = recorder()
+		const run = pipeToRenderer(
+			items([
+				{ event: 'messages', data: [{ type: 'ai', id: 'm1', content: 'Checking.' }, {}] },
+				{ event: 'error', data: { error: 'Error', message: 'model request failed' } },
+				{ event: 'end', data: { status: 'error' } },
+			]),
+			sink,
+		)
+		await expect(run).rejects.toThrow('model request failed')
+		expect(log).toEqual(['<reset>', 'Checking.', '<done>'])
+	})
 })
 
 describe('sendAction', () => {

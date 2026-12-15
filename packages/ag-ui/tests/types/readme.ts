@@ -13,6 +13,11 @@ const subscriber = agUiSubscriber((messageId) => {
 	return el
 })
 
+declare function showError(message: string): void
+agent.subscribe({
+	onRunErrorEvent: ({ event }) => showError(event.message),
+})
+
 export const fits: AgentSubscriber = subscriber
 export const run = agent.runAgent({}, subscriber)
 

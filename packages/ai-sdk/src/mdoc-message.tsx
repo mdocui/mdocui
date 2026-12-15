@@ -8,9 +8,12 @@ export interface MdocMessageProps
 	message: UIMessage
 	/** useChat()'s status. Pass it for the message being generated, and leave it out for earlier ones. */
 	status?: ChatStatus
-	/** useChat()'s sendMessage. A send action posts its text with it. */
-	sendMessage: (message: { text: string }) => unknown
-	/** Every other action. */
+	/**
+	 * useChat()'s sendMessage. A send action posts its text with it. Leave it out to
+	 * render a saved message, for example from a server component; send actions then go to onAction.
+	 */
+	sendMessage?: (message: { text: string }) => unknown
+	/** Every other action, and send actions when there is no sendMessage. */
 	onAction?: ActionHandler
 }
 
@@ -40,7 +43,7 @@ export function MdocMessage({
 	}, [text, streaming, replaceContent])
 
 	const handleAction: ActionHandler = (event) => {
-		if (event.type === 'send') sendMessage({ text: event.text })
+		if (event.type === 'send' && sendMessage) sendMessage({ text: event.text })
 		else onAction?.(event)
 	}
 

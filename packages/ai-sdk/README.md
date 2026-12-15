@@ -65,8 +65,8 @@ export async function POST(req: Request) {
 |------|------|-------------|
 | `message` | `UIMessage` | A message from `useChat()` |
 | `status` | `ChatStatus` | `useChat()`'s status, for the message being generated. Defaults to `'ready'`. |
-| `sendMessage` | `({ text }) => unknown` | `useChat()`'s `sendMessage` |
-| `onAction` | `ActionHandler` | Every action except `send` |
+| `sendMessage` | `({ text }) => unknown` | `useChat()`'s `sendMessage`. Leave it out to render a saved message, for example from a server component |
+| `onAction` | `ActionHandler` | Every other action, and `send` when there is no `sendMessage` |
 | `components` | `MdocComponent[]` | Your components from `component()` (see `@mdocui/react`) |
 
 Every other `Renderer` prop (`classNames`, `renderProse`, `renderPendingComponent`, `contextData`, `onError`) is passed through.
