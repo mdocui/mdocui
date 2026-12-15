@@ -309,9 +309,9 @@ export const link = defineComponent({
 	name: 'link',
 	description: 'Clickable link that triggers an action or opens a URL',
 	props: z.object({
-		action: z.string().describe('Action identifier — "open_url" opens params.url'),
+		action: z.string().describe('Action identifier sent with the click'),
 		label: z.string().describe('Link text'),
-		url: z.string().optional().describe('Target URL when action is "open_url"'),
+		url: z.string().optional().describe('http(s) URL, sent as href with the click'),
 	}),
 	children: 'none',
 })
