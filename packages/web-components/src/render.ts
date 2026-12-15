@@ -25,6 +25,7 @@ import { append, renderVNode } from './dom'
 import type { InteractiveArgs } from './interactive'
 import * as interactive from './interactive'
 import { renderProse } from './prose'
+import { createShimmer } from './shimmer'
 
 /** Components with no state: described once in core, rendered here. */
 const STATIC = {
@@ -58,7 +59,9 @@ const INTERACTIVE = {
 	toggle: interactive.toggle,
 } as const
 
-export type CustomRenderer = (args: InteractiveArgs & { name: string }) => Node | null
+export type CustomRenderer = (
+	args: InteractiveArgs & { name: string; isOpen: boolean },
+) => Node | null
 
 export interface RenderOptions {
 	isStreaming: () => boolean
@@ -66,6 +69,7 @@ export interface RenderOptions {
 	onError?: (name: string, error: Error, props: Record<string, unknown>) => void
 	classNames?: Record<string, string>
 	components?: Record<string, CustomRenderer>
+	whileOpen?: (name: string) => 'progressive' | 'complete'
 }
 
 let counter = 0
@@ -84,6 +88,8 @@ export function renderNode(node: ASTNode, opts: RenderOptions): Node | null {
 	const name = component.name
 	const props = component.props ?? {}
 	const className = opts.classNames?.[name]
+	const isOpen = component.open === true
+	if (isOpen && opts.whileOpen?.(name) === 'complete') return createShimmer(name)
 
 	// Children are rendered first so a component can place them wherever its
 	// description says, and so a failure inside one is caught with the parent.
@@ -106,9 +112,9 @@ export function renderNode(node: ASTNode, opts: RenderOptions): Node | null {
 		uid: nextUid,
 	}
 
-	try {
+	const build = (): Node | null => {
 		const custom = opts.components?.[name]
-		if (custom) return custom({ ...args, name })
+		if (custom) return custom({ ...args, name, isOpen })
 
 		const staticSpec = STATIC[name as keyof typeof STATIC]
 		if (staticSpec) {
@@ -116,15 +122,22 @@ export function renderNode(node: ASTNode, opts: RenderOptions): Node | null {
 			return Array.isArray(out) ? wrap(out) : out
 		}
 
-		const build = INTERACTIVE[name as keyof typeof INTERACTIVE]
-		if (build) return build(args)
+		const interactiveBuild = INTERACTIVE[name as keyof typeof INTERACTIVE]
+		return interactiveBuild ? interactiveBuild(args) : null
+	}
+
+	try {
+		return markOpen(build(), isOpen)
 	} catch (error) {
 		// One broken component must not take the rest of the message with it.
 		opts.onError?.(name, error as Error, props)
 		return null
 	}
+}
 
-	return null
+function markOpen(node: Node | null, isOpen: boolean): Node | null {
+	if (isOpen && node instanceof Element) node.setAttribute('data-open', 'true')
+	return node
 }
 
 function wrap(nodes: Node[]): Node {

@@ -134,8 +134,10 @@ export class MdocUIElement extends HTMLElement {
 	private sync(final = false): void {
 		// Group before comparing: consecutive buttons render as one row, so the
 		// row is the unit that grows, not the individual button nodes.
-		const next = groupButtons(this.parser?.getNodes() ?? [])
+		const nodes = this.streaming ? this.parser?.getSnapshot() : this.parser?.getNodes()
+		const next = groupButtons(nodes ?? [])
 		const opts = {
+			whileOpen: (name: string) => this.registry.whileOpen(name),
 			isStreaming: () => this.streaming,
 			emit: this.emit,
 			onError: this.onError,
@@ -172,9 +174,10 @@ export class MdocUIElement extends HTMLElement {
 	 */
 	private syncShimmer(): void {
 		const meta = this.streaming ? this.parser?.getMeta() : undefined
-		// openTags covers the long stretch where a component's body is streaming
-		// but its closing tag has not arrived, which pendingTag alone misses.
-		const pending = meta?.pendingTag ?? meta?.openTags?.[meta.openTags.length - 1]
+		// Open components render in place; inside one that waits to complete, its own
+		// placeholder covers anything still arriving.
+		const insideComplete = meta?.openTags?.some((t) => this.registry.whileOpen(t) === 'complete')
+		const pending = insideComplete ? undefined : meta?.pendingTag
 
 		if (!pending) {
 			this.shimmer?.remove()

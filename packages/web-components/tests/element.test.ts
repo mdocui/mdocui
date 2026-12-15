@@ -469,34 +469,71 @@ describe('pending component placeholder', () => {
 		)
 	})
 
-	it('keeps the placeholder up while a body is still streaming', () => {
+	it('shows an open body as it streams instead of a placeholder', () => {
 		const el = create()
 		el.push('{% card title="C" %}')
-		// the card is not a node yet, so without this the pane would sit empty
-		expect(el.querySelector('[data-mdocui-shimmer]')).not.toBeNull()
+		expect(el.querySelector('[data-mdocui-card]')).not.toBeNull()
 		el.push('some body text that goes on')
-		expect(el.querySelector('[data-mdocui-shimmer]')).not.toBeNull()
-		expect(el.querySelector('[data-mdocui-shimmer]')?.getAttribute('data-pending-tag')).toBe('card')
+		expect(el.querySelector('[data-mdocui-card]')?.textContent).toContain('some body text')
+		expect(el.querySelector('[data-mdocui-shimmer]')).toBeNull()
 	})
 
-	it('names the innermost thing being built', () => {
+	it('nests open bodies inside each other', () => {
 		const el = create()
 		el.push('{% card title="C" %}{% grid cols=2 %}')
-		expect(el.querySelector('[data-mdocui-shimmer]')?.getAttribute('data-pending-tag')).toBe('grid')
+		expect(el.querySelector('[data-mdocui-card] [data-open="true"]')).not.toBeNull()
 	})
 
 	it('removes the placeholder once everything closes', () => {
 		const el = create()
-		el.push('{% card title="C" %}body')
+		el.push('{% card title="C" %}{% chart ')
 		expect(el.querySelector('[data-mdocui-shimmer]')).not.toBeNull()
-		el.push('{% /card %}')
+		el.push('type="bar" labels=["A"] values=[1] /%}{% /card %}')
 		el.done()
 		expect(el.querySelector('[data-mdocui-shimmer]')).toBeNull()
 	})
 
 	it('keeps the placeholder last so finished content stays above it', () => {
 		const el = create()
-		el.push('intro text\n\n{% card title="C" %}')
+		el.push('intro text\n\n{% chart ')
 		expect(el.lastElementChild?.getAttribute('data-mdocui-shimmer')).toBe('true')
+	})
+})
+
+describe('open components while streaming', () => {
+	it('open card renders its children so far', () => {
+		const el = create()
+		el.push('{% card title="C" %}Hello there')
+		const card = el.querySelector('[data-mdocui-card]') as HTMLElement
+		expect(card).toBeTruthy()
+		expect(card.getAttribute('data-open')).toBe('true')
+		expect(card.textContent).toContain('Hello there')
+	})
+
+	it('open form shows the shimmer, not the form', () => {
+		const el = create()
+		el.push('{% form name="f" %}{% input name="q" label="Q" /%}')
+		expect(el.querySelector('form')).toBeNull()
+		expect(el.querySelectorAll('[data-mdocui-shimmer][data-pending-tag="form"]')).toHaveLength(1)
+	})
+
+	it('nested complete-only child shows skeleton inside progressive parent', () => {
+		const el = create()
+		el.push('{% card title="C" %}intro{% form name="f" %}{% input name="q')
+		const card = el.querySelector('[data-mdocui-card]') as HTMLElement
+		expect(card.textContent).toContain('intro')
+		expect(card.querySelector('[data-mdocui-shimmer][data-pending-tag="form"]')).toBeTruthy()
+		expect(el.querySelectorAll('[data-mdocui-shimmer]')).toHaveLength(1)
+		expect(el.querySelector('form')).toBeNull()
+	})
+
+	it('drops data-open once the stream is done', () => {
+		const el = create()
+		el.push('{% card title="C" %}x')
+		el.push('{% /card %}')
+		el.done()
+		const card = el.querySelector('[data-mdocui-card]') as HTMLElement
+		expect(card.hasAttribute('data-open')).toBe(false)
+		expect(el.querySelectorAll('[data-mdocui-card]')).toHaveLength(1)
 	})
 })
