@@ -89,6 +89,36 @@ describe('Layout components', () => {
 		expect(screen.queryByText('Panel 1')).toBeNull()
 		expect(screen.getByText('Panel 2')).toBeDefined()
 	})
+
+	it('shows the right panel when line breaks sit between the tabs', () => {
+		renderNodes([
+			componentNode('tabs', { labels: ['First', 'Second'] }, [
+				{ type: 'prose', content: '\n' },
+				componentNode('tab', { label: 'First' }, [{ type: 'prose', content: 'Panel 1' }]),
+				{ type: 'prose', content: '\n' },
+				componentNode('tab', { label: 'Second' }, [{ type: 'prose', content: 'Panel 2' }]),
+				{ type: 'prose', content: '\n' },
+			]),
+		])
+		expect(screen.getByText('Panel 1')).toBeDefined()
+		fireEvent.click(screen.getByText('Second'))
+		expect(screen.getByText('Panel 2')).toBeDefined()
+	})
+
+	it('keeps line breaks out of grid cells', () => {
+		const { container } = renderNodes([
+			componentNode('grid', { cols: 2 }, [
+				{ type: 'prose', content: '\n' },
+				componentNode('stat', { label: 'A', value: '1' }),
+				{ type: 'prose', content: '\n' },
+				componentNode('stat', { label: 'B', value: '2' }),
+				{ type: 'prose', content: '\n' },
+			]),
+		])
+		const grid = container.querySelector('[data-mdocui-grid]') as HTMLElement
+		expect(grid.children).toHaveLength(2)
+		expect(grid.querySelector('[data-mdocui-prose]')).toBeNull()
+	})
 })
 
 describe('Interactive components', () => {
