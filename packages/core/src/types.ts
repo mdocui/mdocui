@@ -25,6 +25,8 @@ export interface ComponentNode {
 	props: Record<string, unknown>
 	children: ASTNode[]
 	selfClosing: boolean
+	/** Set while the closing tag has not arrived yet (see StreamingParser.getSnapshot). */
+	open?: true
 }
 
 export type ASTNode = ProseNode | ComponentNode

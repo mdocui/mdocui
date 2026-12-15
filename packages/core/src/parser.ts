@@ -100,6 +100,24 @@ export class StreamingParser {
 		return this.completedNodes
 	}
 
+	/**
+	 * Completed nodes plus the components that have opened but not closed,
+	 * marked `open: true` with their children so far. Later writes do not
+	 * change a returned snapshot.
+	 */
+	getSnapshot(): ASTNode[] {
+		if (this.bodyStack.length === 0) return [...this.completedNodes]
+		let inner: ComponentNode | null = null
+		for (let i = this.bodyStack.length - 1; i >= 0; i--) {
+			const frame = this.bodyStack[i]
+			// Prose nodes inside open frames are appended to in place, so copy them.
+			const children = frame.children.map((c) => (c.type === 'prose' ? { ...c } : c))
+			if (inner) children.push(inner)
+			inner = { ...this.buildComponentNode({ ...frame, children }), open: true }
+		}
+		return [...this.completedNodes, inner as ComponentNode]
+	}
+
 	getMeta(): ParseMeta {
 		const tokenizerState = this.tokenizer.getState()
 		const buffer = this.tokenizer.getBuffer()
