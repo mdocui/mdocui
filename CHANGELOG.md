@@ -1,0 +1,205 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Changed
+- Updated project status from Alpha to Beta across documentation.
+- Added npm `keywords` to `@mdocui/react`, `@mdocui/cli`, `@mdocui/ai-sdk`, `@mdocui/ag-ui`, and `@mdocui/langchain`.
+
+### Fixed
+- Resolved `vitest`'s `vite` peer dependency to `^8.4.4` in root `devDependencies` and removed the `vite` override from `pnpm-workspace.yaml`.
+
+## [0.9.1] - 2026-12-15
+
+### Fixed
+- Skip whitespace-only prose nodes between children in `tabs`, `grid`, and `stack` across `@mdocui/core` (`ComponentRegistry.skipsBlankText()`), `@mdocui/react`, and `@mdocui/web-components`.
+
+## [0.9.0] - 2026-12-15
+
+### Added
+- **`@mdocui/ai-sdk`**: `<MdocMessage>` adapter for Vercel AI SDK 7 `useChat` messages.
+- **`@mdocui/langchain`**: Stream LangChain and LangGraph (`messages` / `messages-tuple`) output into mdocUI renderers, with no runtime dependency on `@langchain/core`.
+- **`@mdocui/ag-ui`**: `agUiSubscriber` and `connectAgUi` adapters for streaming AG-UI agent runs.
+- **`component()` API (`@mdocui/react`)**: Pair `defineComponent()` definitions with React renderers with props inferred from Zod schemas, or override built-ins by name.
+- **`createRegistry()` (`@mdocui/core`)**: Helper returning the built-in definitions plus any custom definitions.
+- **`buttonEvent()` helper (`@mdocui/core`)**: Emit typed button actions from custom button components.
+- **`isOpen` prop (`ComponentProps`)**: Exposes whether a container component is still streaming.
+
+### Changed
+- **Breaking**: `ActionEvent` is now a discriminated union narrowed on `event.type` (`send`, `button_click`, `form_submit`, `select_change`, `link_click`); buttons with `action="send"` emit `{ type: 'send', text }`.
+- Props are parsed, coerced, and defaulted against each component's Zod schema before rendering.
+- Updated `@mdocui/cli` `init` scaffolder to generate 0.9 typed definitions, `useMdocStream()`, and `<MdocMessage />`.
+
+## [0.8.1] - 2026-09-05
+
+### Fixed
+- Eliminated streaming flicker in `@mdocui/web-components` by patching only the streaming tail instead of replacing settled DOM nodes.
+- Added placeholder rendering while components are still streaming in.
+
+## [0.8.0] - 2026-09-05
+
+### Added
+- **`@mdocui/web-components`**: Zero-framework Light DOM `<mdoc-ui>` custom element renderer.
+- Shared component layer across renderers.
+
+### Fixed
+- Streaming parser and renderer fixes for incremental updates.
+
+## [0.7.3] - 2026-09-05
+
+### Fixed
+- Accessibility fixes across `@mdocui/react` components and documented accessibility guarantees (unique per-instance IDs, disabled controls while streaming, ARIA tabs keyboard navigation, screen-reader chart summaries, and `inert` submitted forms).
+
+## [0.7.2] - 2026-04-11
+
+### Fixed
+- Unwrap `ZodEffects` in `formatComponent` before reading `.shape` (`@mdocui/core`).
+
+## [0.7.1] - 2026-04-11
+
+### Fixed
+- Guard last-valid snapshot in `@mdocui/react` error boundary against re-throw loops.
+
+## [0.7.0] - 2026-04-07
+
+### Added
+- `onError` callback on `Renderer` for structured component error reporting (`@mdocui/react`).
+- Error boundary fallback showing the last valid rendered output when a component throws mid-stream (`@mdocui/react`).
+- `requestAnimationFrame` batching for `useRenderer().push()` during fast streaming (`@mdocui/react`).
+- HTML5 validation attributes on `input` and `textarea` components.
+
+### Fixed
+- Security hardening: `href` sanitization, ReDoS-safe regexes in `prose.tsx`, controlled `checkbox`, and multi-value `form` handling.
+
+## [0.6.12] - 2026-04-06
+
+### Fixed
+- Forward extra props on `button` as `params` in `onAction` and allow passthrough props in its schema.
+
+## [0.6.11] - 2026-04-01
+
+### Added
+- `coerce` mode in `@mdocui/core` for LLM-friendly Zod schema coercion.
+- `streaming` option on `replaceContent()` in `@mdocui/react`.
+
+### Fixed
+- Parse multiline component tags from LLM output.
+- Skip decorative inline styles when a `classNames` theme is provided.
+- Accept `'flat'` and `'stable'` as `trend` aliases for `'neutral'` in `stat`.
+
+## [0.6.10] - 2026-03-31
+
+### Fixed
+- Parser immutability, flush merging, CLI preview server security, and `replaceContent()` auto-done handling.
+
+## [0.6.8] - 2026-03-30
+
+### Fixed
+- Coerce LLM types during validation and fix duplicate React keys.
+
+## [0.6.7] - 2026-03-30
+
+### Fixed
+- `SimpleMarkdown` block parsing, ordered lists, and strikethrough rendering.
+
+## [0.6.6] - 2026-03-30
+
+### Fixed
+- Zod 4 descriptions, nullable types, `toggle` accessibility, `tabs` keyboard support, image URL sanitization, and renderer key stability.
+
+## [0.6.5] - 2026-03-30
+
+### Added
+- Optional prop validation via `ComponentRegistry`.
+- `contextData` passthrough on `Renderer`.
+- `verbosity` prompt modes (`minimal`, `default`, `detailed`) in `generatePrompt()`.
+
+## [0.6.4] - 2026-03-30
+
+### Added
+- Pending tag metadata (`meta`) and built-in `ComponentShimmer` placeholder while tags buffer during streaming.
+
+### Fixed
+- Increased chart bar opacity for readability.
+
+## [0.6.3] - 2026-03-29
+
+### Added
+- `replaceContent()` method on `useRenderer()`.
+
+### Fixed
+- Prevented incremental `push()` from fragmenting streaming prose nodes.
+
+## [0.6.2] - 2026-03-29
+
+### Fixed
+- Server-side import compatibility in Next.js App Router and React key warnings.
+
+## [0.6.1] - 2026-03-29
+
+### Added
+- Per-component error boundaries, accessibility improvements, streaming animations, and expanded test coverage.
+
+## [0.6.0] - 2026-03-28
+
+### Added
+- Built-in markdown prose renderer, component merging, `@mdocui/cli` `init` scaffolder and `preview` server, and `CONTRIBUTING.md`.
+
+## [0.5.1] - 2026-03-28
+
+### Fixed
+- Duplicate React keys in streaming renderer.
+
+## [0.5.0] - 2026-03-28
+
+### Added
+- GitHub Actions CI/CD workflows, `SKILL.md` for AI coding agents, and stable renderer keys.
+
+## [0.4.0] - 2026-03-28
+
+### Added
+- Theme-neutral default styles, `classNames` support, composition rules, `textarea` and `toggle` (24 built-in components), inline button auto-grouping, and `data-mdocui-*` CSS attributes (`0.4.0`–`0.4.3`).
+
+## [0.3.0] - 2026-03-28
+
+### Added
+- **`@mdocui/cli`**: CLI for generating system prompts from component registries.
+
+## [0.2.0] - 2026-03-28
+
+### Added
+- Type-aware system prompt generation and one-shot interactive component actions.
+
+## [0.1.0] - 2026-03-27
+
+### Added
+- Initial release of **`@mdocui/core`** (streaming Markdoc parser, component registry, prompt generator) and **`@mdocui/react`** (React renderer with built-in components).
+
+[Unreleased]: https://github.com/mdocui/mdocui/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/mdocui/mdocui/compare/v0.9.0...v0.9.1
+[0.9.0]: https://github.com/mdocui/mdocui/compare/v0.8.1...v0.9.0
+[0.8.1]: https://github.com/mdocui/mdocui/compare/v0.8.0...v0.8.1
+[0.8.0]: https://github.com/mdocui/mdocui/compare/v0.7.3...v0.8.0
+[0.7.3]: https://github.com/mdocui/mdocui/compare/v0.7.2...v0.7.3
+[0.7.2]: https://github.com/mdocui/mdocui/compare/v0.7.1...v0.7.2
+[0.7.1]: https://github.com/mdocui/mdocui/compare/v0.7.0...v0.7.1
+[0.7.0]: https://github.com/mdocui/mdocui/compare/v0.6.12...v0.7.0
+[0.6.12]: https://github.com/mdocui/mdocui/compare/v0.6.11...v0.6.12
+[0.6.11]: https://github.com/mdocui/mdocui/compare/v0.6.10...v0.6.11
+[0.6.10]: https://github.com/mdocui/mdocui/compare/v0.6.8...v0.6.10
+[0.6.8]: https://github.com/mdocui/mdocui/compare/v0.6.7...v0.6.8
+[0.6.7]: https://github.com/mdocui/mdocui/compare/v0.6.6...v0.6.7
+[0.6.6]: https://github.com/mdocui/mdocui/compare/v0.6.5...v0.6.6
+[0.6.5]: https://github.com/mdocui/mdocui/compare/v0.6.4...v0.6.5
+[0.6.4]: https://github.com/mdocui/mdocui/compare/v0.6.3...v0.6.4
+[0.6.3]: https://github.com/mdocui/mdocui/compare/v0.6.2...v0.6.3
+[0.6.2]: https://github.com/mdocui/mdocui/compare/v0.6.1...v0.6.2
+[0.6.1]: https://github.com/mdocui/mdocui/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/mdocui/mdocui/compare/v0.5.1...v0.6.0
+[0.5.1]: https://github.com/mdocui/mdocui/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/mdocui/mdocui/releases/tag/v0.5.0
