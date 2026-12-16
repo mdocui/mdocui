@@ -7,10 +7,10 @@ catalog:
   vitest: ^5.1.2
   zod: ^4.6.7
 
-overrides:
-  vite: ^8.0.5
-
 allowBuilds:
   esbuild: true
 
 loglevel: error
+
+minimumReleaseAgeExclude:
+  - vite@8.4.4

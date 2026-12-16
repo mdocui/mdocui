@@ -17,6 +17,7 @@
     "tsx": "^4.23.16",
     "turbo": "^2.11.14",
     "typescript": "catalog:",
+    "vite": "^8.4.4",
     "zod": "catalog:"
   },
   "packageManager": "pnpm@11.25.0",
