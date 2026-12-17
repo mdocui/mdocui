@@ -65,7 +65,7 @@ export async function preview(cwd: string, options?: PreviewOptions): Promise<vo
 						res.writeHead(200, { 'Content-Type': 'application/json' })
 						res.end(
 							JSON.stringify({
-								nodes: parser.getSnapshotNodes(),
+								nodes: parser.getSnapshot(),
 								meta: parser.getMeta(),
 								through,
 								total,

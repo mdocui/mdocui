@@ -121,6 +121,7 @@ export default { components: allDefinitions.filter(c => ['callout', 'button', 'd
 				name: 'callout',
 				props: { type: 'info' },
 				selfClosing: false,
+				open: true,
 				children: [{ type: 'prose', content: 'Live ' }],
 			},
 		])
