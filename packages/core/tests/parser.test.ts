@@ -273,6 +273,14 @@ describe('StreamingParser', () => {
 			expect(meta.bufferLength).toBeGreaterThan(0)
 		})
 
+		it('marks a held delimiter character as incomplete until the next chunk', () => {
+			const p = new StreamingParser({ knownTags })
+			p.write('Hello {')
+			expect(p.getMeta().isComplete).toBe(false)
+			p.write(' ordinary prose')
+			expect(p.getMeta().isComplete).toBe(true)
+		})
+
 		it('pendingTag is undefined when not buffering', () => {
 			const p = new StreamingParser({ knownTags })
 			p.write('Hello world')
