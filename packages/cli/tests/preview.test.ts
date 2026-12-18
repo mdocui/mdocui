@@ -21,7 +21,7 @@ interface ReplayResponse extends ParseResponse {
 const cliPath = path.resolve(__dirname, '../dist/index.js')
 const definitionsPath = path.resolve(__dirname, '../../core/dist/index.js')
 
-// Exercise the built CLI just as a consumer launches it; port 0 avoids local port clashes.
+// Port 0 avoids clashes with anything already listening locally.
 describe('preview HTTP API', () => {
 	const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'mdocui-preview-'))
 	let child: ReturnType<typeof spawn>

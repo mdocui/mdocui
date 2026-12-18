@@ -37,6 +37,7 @@ export async function preview(cwd: string, options?: PreviewOptions): Promise<vo
 					aborted = true
 					res.writeHead(413, { 'Content-Type': 'application/json' })
 					res.end(JSON.stringify({ error: 'Request body too large (max 1MB)' }))
+					req.destroy()
 					return
 				}
 				body.push(chunk)
@@ -57,7 +58,7 @@ export async function preview(cwd: string, options?: PreviewOptions): Promise<vo
 							)
 						}
 						const through = Math.min(total, requested)
-						// ponytail: bounded prefix replay is O(n²) across playback; use sessions if larger streams are needed.
+						// shortcut: each step re-parses from chunk 0 (O(n²) over a playback); keep a parser per session if the caps are raised.
 						for (let i = 0; i < through; i++) {
 							parser.write(content.slice(i * chunkSize, (i + 1) * chunkSize))
 						}

@@ -548,7 +548,7 @@ This is an informational alert with **markdown** inside.
       if (version !== requestVersion) return false;
       if (!res.ok || data.error) throw new Error(data.error || 'Replay request failed');
       updateProgress(target, total);
-      preview.innerHTML = renderNodes(data.nodes, data.meta);
+      preview.innerHTML = renderNodes(data.nodes);
       if (replayTimer && !followFrame) followFrame = requestAnimationFrame(followPreview);
       nodeCount.textContent = data.meta.nodeCount + ' node' + (data.meta.nodeCount === 1 ? '' : 's');
       astInspector.textContent = JSON.stringify(data.nodes, null, 2);
@@ -673,13 +673,12 @@ This is an informational alert with **markdown** inside.
     }
   }
 
-  function renderNodes(nodes, meta) {
+  function renderNodes(nodes) {
     if (!nodes || nodes.length === 0) return '<div class="empty-state">Waiting for streamed output…</div>';
-    // Snapshot open frames form the last-child branch, not every node with that name.
-    return nodes.map(function(node, index) { return renderNode(node, index === nodes.length - 1 ? meta : undefined); }).join('');
+    return nodes.map(renderNode).join('');
   }
 
-  function renderNode(node, meta) {
+  function renderNode(node) {
     if (node.type === 'prose') {
       if (!node.content.trim()) return '';
       return '<div class="node-prose">' + markdownToHtml(node.content) + '</div>';
@@ -689,7 +688,7 @@ This is an informational alert with **markdown** inside.
       var html = '<div class="node-component">';
       html += '<div class="node-component-header">';
       html += '<span class="node-component-name">' + escapeHtml(node.name) + '</span>';
-      var isOpen = meta && meta.openTags && meta.openTags[0] === node.name;
+      var isOpen = Boolean(node.open);
       if (node.selfClosing) {
         html += '<span class="node-component-badge">self-closing</span>';
       } else if (isOpen) {
@@ -715,7 +714,7 @@ This is an informational alert with **markdown** inside.
       if (node.children && node.children.length > 0) {
         html += '<div class="node-component-children">';
         html += '<div class="node-component-children-label">Children</div>';
-        html += renderNodes(node.children, isOpen ? { openTags: meta.openTags.slice(1) } : undefined);
+        html += renderNodes(node.children);
         html += '</div>';
       } else if (isOpen) {
         html += '<div class="streaming-placeholder">Waiting for streamed content…</div>';

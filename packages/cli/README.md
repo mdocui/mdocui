@@ -69,13 +69,11 @@ npx @mdocui/cli preview
 npx @mdocui/cli preview --port 3000
 ```
 
-Opens a browser UI where you type mdocUI markup on the left and inspect parsed output on the right. Use **Play stream**/**Pause stream**, **Step**, and **Reset** to replay input in chunks; choose chunk size or seek with the progress slider. AST and parser-state panels show nodes, open or pending tags, completion state, and errors. **Reset** returns to chunk zero paused; **Play stream** resumes playback. Replay flushes the parser only at the end.
+Opens a browser UI: type mdocUI markup on the left, see the parsed AST and parser state on the right.
 
-The **Sample** selector includes split-delimiter and open-body examples, loaded paused with one-character chunks. The open-body sample intentionally ends without a closing tag so the final flush reports an unclosed-tag warning.
+**Streaming replay** feeds the input to the parser in chunks, the way a model streams it. Use **Play stream**, **Step**, **Reset**, the chunk-size picker and the progress slider to watch tags open, buffer and close. The **Sample** menu loads two edge cases: a delimiter split across chunks, and a body left unclosed. Replay is capped at 16,384 characters and 2,048 chunks.
 
-Replay accepts at most 16,384 characters (UTF-16 code units) and 2,048 chunks. If input exceeds these limits, shorten it or increase chunk size. Normal live parsing remains available up to the existing 1 MB request-body limit.
-
-If the current working directory contains `mdocui.config.ts`, `mdocui.config.js`, or `mdocui.config.mjs`, preview uses its `components` list to identify known tags. Without a config, all tags are accepted.
+Known tags come from the `components` list in `mdocui.config.{ts,js,mjs}` in the current directory. Without a config, every tag is accepted.
 
 ## Config File
 

@@ -2,7 +2,7 @@ import vm from 'node:vm'
 import { afterEach, expect, it, vi } from 'vitest'
 import { buildHTML } from '../src/commands/preview-page'
 
-// Run the shipped inline script without a browser dependency. Layout is checked in-browser.
+// Runs the page's inline script in node:vm so tests need no browser.
 class Element {
 	value = ''
 	textContent = ''
@@ -300,9 +300,10 @@ it('offers boundary and open-body samples, loaded at chunk zero paused', async (
 it('marks only the open branch, not completed siblings with the same name', async () => {
 	const { element, fetch } = playground()
 	const closed = { type: 'component', name: 'callout', props: {}, children: [], selfClosing: false }
+	const open = { ...closed, open: true }
 	fetch.mockResolvedValueOnce(
 		Response.json({
-			nodes: [closed, { ...closed, children: [closed, { ...closed, children: [] }] }],
+			nodes: [closed, { ...open, children: [closed, open] }],
 			meta: { nodeCount: 1, errors: [], openTags: ['callout', 'callout'] },
 			final: false,
 		}),

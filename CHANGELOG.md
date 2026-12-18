@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`@mdocui/cli`**: Streaming replay in `mdocui preview`: play, step, seek and reset a chunked parse, with sample edge cases ([#32](https://github.com/mdocui/mdocui/pull/32), thanks @Shanvit7).
+
 ### Changed
 - Updated project status from Alpha to Beta across documentation.
 - Added npm `keywords` to `@mdocui/react`, `@mdocui/cli`, `@mdocui/ai-sdk`, `@mdocui/ag-ui`, and `@mdocui/langchain`.
