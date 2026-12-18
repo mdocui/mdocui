@@ -69,7 +69,11 @@ npx @mdocui/cli preview
 npx @mdocui/cli preview --port 3000
 ```
 
-Opens a browser UI where you type mdocUI markup on the left and see it rendered on the right in real-time. Great for prompt iteration without burning API calls.
+Opens a browser UI: type mdocUI markup on the left, see the parsed AST and parser state on the right.
+
+**Streaming replay** feeds the input to the parser in chunks, the way a model streams it. Use **Play stream**, **Step**, **Reset**, the chunk-size picker and the progress slider to watch tags open, buffer and close. The **Sample** menu loads two edge cases: a delimiter split across chunks, and a body left unclosed. Replay is capped at 16,384 characters and 2,048 chunks.
+
+Known tags come from the `components` list in `mdocui.config.{ts,js,mjs}` in the current directory. Without a config, every tag is accepted.
 
 ## Config File
 
