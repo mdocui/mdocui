@@ -141,7 +141,7 @@ export class StreamingParser {
 		return {
 			errors: [...this.errors],
 			nodeCount: this.completedNodes.length,
-			isComplete: this.bodyStack.length === 0 && !isBuffering,
+			isComplete: this.bodyStack.length === 0 && !isBuffering && !this.tokenizer.hasPending(),
 			pendingTag: isBuffering ? pendingTag : undefined,
 			openTags: this.bodyStack.length > 0 ? this.bodyStack.map((f) => f.name) : undefined,
 			bufferLength: isBuffering ? buffer.length : undefined,
