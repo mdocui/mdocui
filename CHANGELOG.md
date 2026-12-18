@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added npm `keywords` to `@mdocui/react`, `@mdocui/cli`, `@mdocui/ai-sdk`, `@mdocui/ag-ui`, and `@mdocui/langchain`.
 
 ### Fixed
+- `StreamingParser.getMeta().isComplete` (`@mdocui/core`) now reports `false` while a `{` split across chunks is held, instead of reporting complete one chunk early ([#39](https://github.com/mdocui/mdocui/pull/39), thanks @Shanvit7).
 - Resolved `vitest`'s `vite` peer dependency to `^8.4.4` in root `devDependencies` and removed the `vite` override from `pnpm-workspace.yaml`.
 
 ## [0.9.1] - 2026-12-15
