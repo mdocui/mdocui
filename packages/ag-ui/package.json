@@ -36,7 +36,7 @@
 		"@ag-ui/core": "^1.0.5",
 		"@mdocui/react": "workspace:^",
 		"@mdocui/web-components": "workspace:^",
-		"@types/react": "^19.3.3",
+		"@types/react": "^19.3.4",
 		"tsup": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:",
