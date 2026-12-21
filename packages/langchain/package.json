@@ -32,16 +32,16 @@
 		"@langchain/core": "^1.0.0"
 	},
 	"devDependencies": {
-		"@langchain/core": "~1.5.4",
-		"@langchain/langgraph": "~1.8.0",
-		"@langchain/langgraph-sdk": "~1.18.1",
+		"@langchain/core": "~1.5.5",
+		"@langchain/langgraph": "~1.8.1",
+		"@langchain/langgraph-sdk": "~1.18.3",
 		"tsup": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:",
 		"zod": "catalog:",
 		"@mdocui/react": "workspace:^",
 		"@mdocui/web-components": "workspace:^",
-		"@types/react": "^19.3.3"
+		"@types/react": "^19.3.4"
 	},
 	"homepage": "https://mdocui.github.io",
 	"license": "MIT",
