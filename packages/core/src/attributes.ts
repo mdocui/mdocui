@@ -1,5 +1,16 @@
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
+const ESCAPES: Record<string, string> = {
+	n: '\n',
+	t: '\t',
+	r: '\r',
+	'"': '"',
+	"'": "'",
+	'`': '`',
+	'\\': '\\',
+	'/': '/',
+}
+
 export function parseAttributes(input: string): Record<string, unknown> {
 	const result = Object.create(null) as Record<string, unknown>
 	let i = 0
@@ -39,13 +50,16 @@ export function parseAttributes(input: string): Record<string, unknown> {
 
 		const char = input[i]
 
-		if (char === '"' || char === "'") {
+		// Models also write JS template literals: code=`...`
+		if (char === '"' || char === "'" || char === '`') {
 			const quote = char
 			i++
 			let value = ''
 			while (i < input.length && input[i] !== quote) {
 				if (input[i] === '\\' && i + 1 < input.length) {
-					value += input[i + 1]
+					const next = input[i + 1]
+					// Keep the backslash of anything else, such as \d in a regex
+					value += quote === '`' && next === '$' ? '$' : (ESCAPES[next] ?? `\\${next}`)
 					i += 2
 				} else {
 					value += input[i]
@@ -54,7 +68,8 @@ export function parseAttributes(input: string): Record<string, unknown> {
 			}
 			if (i < input.length) i++ // skip closing quote
 			result[key] = value
-		} else if (char === '[') {
+		} else if (char === '[' || char === '{') {
+			const close = char === '[' ? ']' : '}'
 			const start = i
 			let depth = 1
 			i++
@@ -74,9 +89,9 @@ export function parseAttributes(input: string): Record<string, unknown> {
 					if (input[i] === '"' || input[i] === "'") {
 						inStr = true
 						strChar = input[i]
-					} else if (input[i] === '[') {
+					} else if (input[i] === char) {
 						depth++
-					} else if (input[i] === ']') {
+					} else if (input[i] === close) {
 						depth--
 					}
 				}
@@ -84,7 +99,8 @@ export function parseAttributes(input: string): Record<string, unknown> {
 			}
 			const raw = input.slice(start, i)
 			try {
-				result[key] = JSON.parse(raw)
+				// Braces are JSX habit, values={[1, 2]} or value={75}: read what is inside
+				result[key] = JSON.parse(char === '{' ? raw.slice(1, -1) : raw)
 			} catch {
 				result[key] = raw
 			}

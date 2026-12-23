@@ -55,10 +55,8 @@ describe('StreamingParser', () => {
 	it('silently drops unknown tags', () => {
 		const p = new StreamingParser({ knownTags })
 		const nodes = p.write('Hello {% unknown /%} world')
-		// unknown tag is dropped, but prose around it still flows
-		expect(nodes).toHaveLength(2)
-		expect((nodes[0] as ProseNode).content).toBe('Hello ')
-		expect((nodes[1] as ProseNode).content).toBe(' world')
+		// unknown tag is dropped, and the prose around it is one node, as when streamed
+		expect(nodes).toEqual([{ type: 'prose', content: 'Hello  world' }])
 	})
 
 	it('handles incomplete tag across chunks', () => {
@@ -431,5 +429,44 @@ describe('progress reporting while streaming', () => {
 		// response renders nothing for long stretches
 		expect(count(true)).toBeLessThan(count(false))
 		expect(count(true)).toBeLessThanOrEqual(2)
+	})
+})
+
+describe('voidTags', () => {
+	const parse = (input: string) => {
+		const p = new StreamingParser({ voidTags: new Set(['input', 'divider', 'code']) })
+		p.write(input)
+		p.flush()
+		return { nodes: p.getNodes(), errors: p.getMeta().errors }
+	}
+
+	it('reads a missing slash as if it were there', () => {
+		const slashed =
+			'{% form %}\n{% input name="a" /%}\n{% input name="b" /%}\n{% tip %}x{% /tip %}{% /form %}{% divider /%} end'
+		const { nodes, errors } = parse(slashed.replaceAll(' /%}', ' %}'))
+		const asSlashed = JSON.stringify(parse(slashed).nodes).replaceAll('true', 'false')
+		expect(JSON.stringify(nodes)).toBe(asSlashed)
+		expect(errors).toEqual([])
+	})
+
+	it('keeps a body that has its own closing tag', () => {
+		const { nodes, errors } = parse('{% code %}let a{% /code %} end')
+		expect(nodes).toEqual([
+			{
+				type: 'component',
+				name: 'code',
+				props: {},
+				children: [{ type: 'prose', content: 'let a' }],
+				selfClosing: false,
+			},
+			{ type: 'prose', content: ' end' },
+		])
+		expect(errors).toEqual([])
+	})
+
+	it('does not close it for a stray closing tag', () => {
+		const { nodes, errors } = parse('{% code %}a{% /nope %}b{% /code %}')
+		expect(nodes).toHaveLength(1)
+		expect(errors.map((e) => e.code)).toEqual(['malformed'])
 	})
 })

@@ -64,7 +64,10 @@ console.log(prompt)
 // 4. Simulate streaming parse — as if an LLM is sending chunks
 console.log('\n\n=== STREAMING PARSE SIMULATION ===\n')
 
-const parser = new StreamingParser({ knownTags: registry.knownTags() })
+const parser = new StreamingParser({
+	knownTags: registry.knownTags(),
+	voidTags: registry.voidTags(),
+})
 
 // Simulate token-by-token chunks from an LLM
 const chunks = [

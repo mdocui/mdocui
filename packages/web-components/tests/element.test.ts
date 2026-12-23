@@ -682,3 +682,26 @@ describe('props', () => {
 		expect(el.textContent).toContain('after')
 	})
 })
+
+describe('fields written without their slash', () => {
+	const markup =
+		'{% form name="f" %}{% input name="a" %}{% toggle name="b" label="B" %}{% button action="submit:f" label="Go" /%}{% /form %}{% divider %}after {% stat label="S" value="1" %} end'
+
+	// Field ids are unique to each element
+	const html = (el: Element) => el.innerHTML.replace(/ (id|for)="[^"]*"/g, '')
+
+	it('renders every one, streamed or not', () => {
+		const whole = create()
+		whole.markup = markup
+		expect(whole.querySelectorAll('form input')).toHaveLength(2)
+		expect(whole.querySelectorAll('form button[type="submit"]').length).toBeGreaterThan(0)
+		expect(whole.textContent).toContain('after')
+		expect(whole.textContent).toContain('end')
+		for (const size of [1, 7, 40]) {
+			const el = create()
+			for (let i = 0; i < markup.length; i += size) el.push(markup.slice(i, i + size))
+			el.done()
+			expect(html(el), `chunk ${size}`).toBe(html(whole))
+		}
+	})
+})

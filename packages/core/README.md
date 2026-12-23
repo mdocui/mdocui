@@ -95,6 +95,7 @@ parser.reset()
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `knownTags` | `Set<string>` | `new Set()` (allow all) | Tags the parser accepts. Empty set allows everything. |
+| `voidTags` | `Set<string>` | `new Set()` | Tags that take no body. One written without its `/` is closed at the next component instead of swallowing it. |
 | `dropUnknown` | `boolean` | `true` | When `true`, unknown tags are silently dropped. When `false`, they are emitted as prose. |
 
 ---
@@ -140,6 +141,7 @@ registry.get('alert')       // ComponentDefinition | undefined
 registry.names()            // ['alert', ...]
 registry.all()              // ComponentDefinition[]
 registry.knownTags()        // Set<string>
+registry.voidTags()         // Set<string>, components with children: 'none'
 registry.whileOpen('alert') // 'progressive' | 'complete'
 
 // Validate props against the Zod schema

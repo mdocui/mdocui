@@ -87,7 +87,10 @@ export class MdocUIElement extends HTMLElement {
 	/** Feed the next chunk of a streaming response. */
 	push(chunk: string): void {
 		if (!this.parser) {
-			this.parser = new StreamingParser({ knownTags: this.registry.knownTags() })
+			this.parser = new StreamingParser({
+				knownTags: this.registry.knownTags(),
+				voidTags: this.registry.voidTags(),
+			})
 		}
 		this.streaming = true
 		this.parser.write(chunk)

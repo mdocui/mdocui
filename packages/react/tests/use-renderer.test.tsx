@@ -7,6 +7,22 @@ import { useRenderer } from '../src/use-renderer'
 
 describe('useRenderer', () => {
 	describe('push', () => {
+		it('keeps fields apart when their slash is missing', async () => {
+			const markup = '{% form name="f" %}{% input name="a" %}{% input name="b" %}{% /form %}'
+			const { result } = renderHook(() => useRenderer())
+			await act(async () => {
+				result.current.push(markup)
+				result.current.done()
+			})
+			const seeded = renderHook(() => useRenderer({ initialContent: markup })).result
+			for (const { nodes, meta } of [result.current, seeded.current]) {
+				expect(nodes).toMatchObject([
+					{ name: 'form', children: [{ name: 'input' }, { name: 'input' }] },
+				])
+				expect(meta.errors).toEqual([])
+			}
+		})
+
 		it('sets isStreaming=true on first push', async () => {
 			const { result } = renderHook(() => useRenderer())
 

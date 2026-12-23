@@ -6,6 +6,8 @@ import type { ASTNode, ComponentNode, ParseError, ParseMeta, ProseNode } from '.
 export interface ParserOptions {
 	dropUnknown?: boolean
 	knownTags?: Set<string>
+	/** Tags that take no body. One written without its "/" is closed for the model. */
+	voidTags?: Set<string>
 }
 
 export class StreamingParser {
@@ -19,6 +21,7 @@ export class StreamingParser {
 		this.options = {
 			dropUnknown: options?.dropUnknown ?? true,
 			knownTags: options?.knownTags ?? new Set(),
+			voidTags: options?.voidTags ?? new Set(),
 		}
 	}
 
@@ -27,7 +30,7 @@ export class StreamingParser {
 		const newNodes: ASTNode[] = []
 
 		for (const token of tokens) {
-			newNodes.push(...this.processToken(token))
+			this.processToken(token, newNodes)
 		}
 
 		// Merge leading prose node with last completed node if both are prose
@@ -58,9 +61,10 @@ export class StreamingParser {
 		const newNodes: ASTNode[] = []
 
 		for (const token of remaining) {
-			newNodes.push(...this.processToken(token))
+			this.processToken(token, newNodes)
 		}
 
+		this.closeVoid(newNodes)
 		while (this.bodyStack.length > 0) {
 			const frame = this.popFrame()
 			this.errors.push({
@@ -155,25 +159,21 @@ export class StreamingParser {
 		this.errors = []
 	}
 
-	private processToken(token: Token): ASTNode[] {
-		const nodes: ASTNode[] = []
-
+	private processToken(token: Token, out: ASTNode[]): void {
 		switch (token.type) {
 			case TokenType.PROSE:
-				this.handleProse(token.raw, nodes)
+				this.handleProse(token.raw, out)
 				break
 			case TokenType.TAG_SELF_CLOSE:
-				this.handleSelfClose(token, nodes)
+				this.handleSelfClose(token, out)
 				break
 			case TokenType.TAG_OPEN:
-				this.handleOpen(token)
+				this.handleOpen(token, out)
 				break
 			case TokenType.TAG_CLOSE:
-				this.handleClose(token, nodes)
+				this.handleClose(token, out)
 				break
 		}
-
-		return nodes
 	}
 
 	private handleProse(content: string, out: ASTNode[]): void {
@@ -205,6 +205,7 @@ export class StreamingParser {
 			return
 		}
 
+		this.closeVoid(out)
 		const props = parseAttributes(token.attrs ?? '')
 		const node: ComponentNode = {
 			type: 'component',
@@ -221,7 +222,7 @@ export class StreamingParser {
 		}
 	}
 
-	private handleOpen(token: Token): void {
+	private handleOpen(token: Token, out: ASTNode[]): void {
 		const name = token.name ?? ''
 		if (!this.isKnown(name)) {
 			this.errors.push({
@@ -233,6 +234,7 @@ export class StreamingParser {
 			return
 		}
 
+		this.closeVoid(out)
 		this.bodyStack.push({
 			name,
 			props: parseAttributes(token.attrs ?? ''),
@@ -261,6 +263,8 @@ export class StreamingParser {
 			return
 		}
 
+		if (frameIdx < this.bodyStack.length - 1) this.closeVoid(out)
+
 		// force-close anything nested above the matching opener
 		while (this.bodyStack.length > frameIdx + 1) {
 			const orphan = this.popFrame()
@@ -281,6 +285,18 @@ export class StreamingParser {
 		} else {
 			out.push(node)
 		}
+	}
+
+	/**
+	 * Close an innermost tag that takes no body, putting the text it collected
+	 * after it. This waits for the next component rather than closing on sight,
+	 * because models do sometimes write a body and a closing tag.
+	 */
+	private closeVoid(out: ASTNode[]): void {
+		if (!this.isInBody() || !this.options.voidTags.has(this.currentFrame().name)) return
+		const frame = this.popFrame()
+		const target = this.isInBody() ? this.currentFrame().children : out
+		target.push(this.buildComponentNode({ ...frame, children: [] }), ...frame.children)
 	}
 
 	private buildComponentNode(frame: BodyFrame): ComponentNode {

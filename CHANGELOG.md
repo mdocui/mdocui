@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `parseAttributes` (`@mdocui/core`) reads `\n`, `\t` and `\r` in quoted values as whitespace and keeps the backslash of other escapes, so `pattern="\d+"` is no longer read as `d+`.
+- Accept template literals (``code=`...` ``) and JSX braces (`values={[1, 2]}`, `value={75}`) as attribute values, which models often write.
+- A component that takes no body but is written without its `/`, such as `{% input name="email" %}`, no longer swallows the components after it. `StreamingParser` takes a `voidTags` option for this, filled by the new `ComponentRegistry.voidTags()`; pass it if you create a parser yourself.
+- `StreamingParser` no longer splits the prose around a dropped unknown tag into separate nodes when both arrive in one `write()`.
+
 ## [0.9.2] - 2026-12-18
 
 ### Changed
