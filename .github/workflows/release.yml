@@ -50,6 +50,7 @@ jobs:
       - name: Generate release notes
         id: notes
         env:
+          GH_TOKEN: ${{ github.token }}
           PREV_TAG: ${{ steps.prev_tag.outputs.tag }}
           CURR_TAG: ${{ github.ref_name }}
         run: |
@@ -77,9 +78,13 @@ jobs:
             echo ''
             echo '## Contributors'
             echo ''
-            git log "${RANGE}" --no-merges --pretty=format:"%an" | sort -u | while read -r name; do
-              echo "- @${name}"
-            done
+            # GitHub logins, not git author names: a name can be someone else's login
+            if [ -n "${PREV_TAG}" ]; then
+              COMMITS="compare/${PREV_TAG}...${CURR_TAG}"
+            else
+              COMMITS="commits?sha=${CURR_TAG}"
+            fi
+            gh api --paginate "repos/${{ github.repository }}/${COMMITS}" --jq '(.commits? // .)[].author.login // empty' | sort -u | sed 's/^/- @/'
             echo ''
             echo 'RELEASE_EOF'
           } >> "$GITHUB_OUTPUT"
