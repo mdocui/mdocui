@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `checkbox` takes `required`: the form does not submit until the box is ticked, for example for consent. Works in `@mdocui/react` and `@mdocui/web-components`.
+
 ### Fixed
 - `parseAttributes` (`@mdocui/core`) reads `\n`, `\t` and `\r` in quoted values as whitespace and keeps the backslash of other escapes, so `pattern="\d+"` is no longer read as `d+`.
 - Accept template literals (``code=`...` ``) and JSX braces (`values={[1, 2]}`, `value={75}`) as attribute values, which models often write.

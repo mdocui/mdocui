@@ -13,9 +13,6 @@ const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f)
 
 // Mistakes not handled yet. Fixing one fails its test until the entry is removed.
 const KNOWN_PROBLEMS: Record<string, string[]> = {
-	// a consent checkbox marked required, which checkbox does not support
-	'deepseek-v3.2/survey.md': ['unknown prop checkbox.required'],
-	'qwen3-coder-480b/survey.md': ['unknown prop checkbox.required'],
 	// a format hint, ignored
 	'qwen3-coder-480b/settings.md': ['unknown prop input.title'],
 	// one closing tag too many, harmless

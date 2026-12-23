@@ -218,6 +218,24 @@ describe('Interactive components', () => {
 		expect(input.required).toBe(true)
 	})
 
+	it('a required checkbox blocks the form until it is ticked', () => {
+		const onAction = vi.fn()
+		renderNodes(
+			[
+				componentNode('form', { name: 'f' }, [
+					componentNode('checkbox', { name: 'ok', label: 'I agree', required: true }),
+					componentNode('button', { action: 'submit:f', label: 'Go' }),
+				]),
+			],
+			onAction,
+		)
+		fireEvent.click(screen.getByText('Go'))
+		expect(onAction).not.toHaveBeenCalled()
+		fireEvent.click(screen.getByRole('checkbox'))
+		fireEvent.click(screen.getByText('Go'))
+		expect(onAction.mock.calls.map(([e]) => e.type)).toEqual(['select_change', 'form_submit'])
+	})
+
 	it('renders input with minLength, maxLength, and pattern', () => {
 		const { container } = renderNodes([
 			componentNode('input', {

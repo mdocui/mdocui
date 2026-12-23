@@ -657,6 +657,20 @@ describe('typed action events', () => {
 })
 
 describe('props', () => {
+	it('a required checkbox blocks the form until it is ticked', () => {
+		const el = create()
+		el.markup =
+			'{% form name="f" %}{% checkbox name="ok" label="I agree" required=true /%}{% button action="submit:f" label="Go" /%}{% /form %}'
+		const onAction = vi.fn()
+		el.addEventListener(ACTION_EVENT, (e) => onAction((e as CustomEvent).detail.type))
+		const submit = el.querySelector('button') as HTMLButtonElement
+		submit.click()
+		expect(onAction).not.toHaveBeenCalled()
+		;(el.querySelector('input') as HTMLInputElement).click()
+		submit.click()
+		expect(onAction.mock.calls.flat()).toEqual(['select_change', 'form_submit'])
+	})
+
 	it('a quoted "false" flag leaves a button enabled', () => {
 		const el = create()
 		el.markup = '{% button label="Go" disabled="false" /%}'
