@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-23
+
 This release handles the small mistakes AI models make when they write components.
 
 **Do I need to change anything?** Only if you create a `StreamingParser` yourself. Pass it `voidTags: registry.voidTags()` to get the two fixes marked with *.
@@ -198,7 +200,8 @@ This release handles the small mistakes AI models make when they write component
 ### Added
 - Initial release of **`@mdocui/core`** (streaming Markdoc parser, component registry, prompt generator) and **`@mdocui/react`** (React renderer with built-in components).
 
-[Unreleased]: https://github.com/mdocui/mdocui/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/mdocui/mdocui/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/mdocui/mdocui/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/mdocui/mdocui/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/mdocui/mdocui/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/mdocui/mdocui/compare/v0.8.1...v0.9.0

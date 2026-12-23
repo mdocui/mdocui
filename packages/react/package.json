@@ -1,6 +1,6 @@
 {
 	"name": "@mdocui/react",
-	"version": "0.9.2",
+	"version": "0.10.0",
 	"description": "React adapter for mdocUI \u2014 Renderer, useRenderer hook, default generative UI components",
 	"type": "module",
 	"main": "./dist/index.cjs",

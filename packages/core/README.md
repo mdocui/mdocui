@@ -66,6 +66,7 @@ import { StreamingParser } from '@mdocui/core'
 
 const parser = new StreamingParser({
   knownTags: new Set(['card', 'button']),
+  voidTags: new Set(['button']), // or registry.voidTags()
   dropUnknown: true, // default -- silently drops unknown tags
 })
 
