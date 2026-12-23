@@ -275,6 +275,11 @@ export function checkbox({ props, className, isStreaming, emit }: InteractiveArg
 	el.type = 'checkbox'
 	el.name = name
 	el.checked = (props.checked as boolean) ?? false
+	const required = (props.required as boolean) ?? false
+	if (required) {
+		el.required = true
+		el.setAttribute('aria-required', 'true')
+	}
 	if (isStreaming()) markStreamDisabled(el)
 
 	el.addEventListener('change', () => {

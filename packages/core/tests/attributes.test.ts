@@ -57,6 +57,39 @@ describe('parseAttributes', () => {
 		expect(parseAttributes('label="say \\"hello\\""')).toEqual({ label: 'say "hello"' })
 	})
 
+	it('reads \\n and \\t as whitespace, and keeps other backslashes', () => {
+		expect(parseAttributes(String.raw`code="a\n\tb" pattern="\d+\.com" path="a\\b"`)).toEqual({
+			code: 'a\n\tb',
+			pattern: String.raw`\d+\.com`,
+			path: 'a\\b',
+		})
+	})
+
+	it('reads template literals', () => {
+		expect(parseAttributes('code=`say "\\$5" \\`hi\\`` language="js"')).toEqual({
+			code: 'say "$5" `hi`',
+			language: 'js',
+		})
+	})
+
+	it('unwraps JSX braces', () => {
+		expect(parseAttributes('labels={["a}", "b"]} value={75} on={true} t={"x"} cols=2')).toEqual({
+			labels: ['a}', 'b'],
+			value: 75,
+			on: true,
+			t: 'x',
+			cols: 2,
+		})
+	})
+
+	it('leaves braces that do not hold a plain value as text', () => {
+		expect(parseAttributes('a={name} b={"k":1} c={}')).toEqual({
+			a: '{name}',
+			b: '{"k":1}',
+			c: '{}',
+		})
+	})
+
 	it('handles null value', () => {
 		expect(parseAttributes('value=null')).toEqual({ value: null })
 	})

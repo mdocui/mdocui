@@ -81,7 +81,8 @@ export class Tokenizer {
 
 				case TokenizerState.IN_TAG:
 					this.buffer += char
-					if (char === '"' || char === "'") {
+					// A backtick only quotes as a value, code=`...`
+					if (char === '"' || char === "'" || (char === '`' && this.buffer.at(-2) === '=')) {
 						this.stringChar = char
 						this.escaped = false
 						this.state = TokenizerState.IN_STRING

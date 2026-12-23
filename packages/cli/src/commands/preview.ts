@@ -10,10 +10,12 @@ export interface PreviewOptions {
 export async function preview(cwd: string, options?: PreviewOptions) {
 	const port = options?.port ?? 4321
 	let knownTags: Set<string> | undefined
+	let voidTags: Set<string> | undefined
 
 	try {
 		const config = await loadConfig(cwd)
 		knownTags = new Set(config.components.map((c) => c.name))
+		voidTags = new Set(config.components.filter((c) => c.children === 'none').map((c) => c.name))
 		console.log(`Loaded config with ${knownTags.size} components: ${[...knownTags].join(', ')}`)
 	} catch {
 		console.log('No config found — all tags treated as known')
@@ -43,7 +45,7 @@ export async function preview(cwd: string, options?: PreviewOptions) {
 				try {
 					const { content } = JSON.parse(body) as { content: string }
 					const parser = new StreamingParser(
-						knownTags ? { knownTags, dropUnknown: false } : undefined,
+						knownTags ? { knownTags, voidTags, dropUnknown: false } : undefined,
 					)
 					parser.write(content)
 					parser.flush()

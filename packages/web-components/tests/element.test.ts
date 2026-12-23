@@ -657,6 +657,20 @@ describe('typed action events', () => {
 })
 
 describe('props', () => {
+	it('a required checkbox blocks the form until it is ticked', () => {
+		const el = create()
+		el.markup =
+			'{% form name="f" %}{% checkbox name="ok" label="I agree" required=true /%}{% button action="submit:f" label="Go" /%}{% /form %}'
+		const onAction = vi.fn()
+		el.addEventListener(ACTION_EVENT, (e) => onAction((e as CustomEvent).detail.type))
+		const submit = el.querySelector('button') as HTMLButtonElement
+		submit.click()
+		expect(onAction).not.toHaveBeenCalled()
+		;(el.querySelector('input') as HTMLInputElement).click()
+		submit.click()
+		expect(onAction.mock.calls.flat()).toEqual(['select_change', 'form_submit'])
+	})
+
 	it('a quoted "false" flag leaves a button enabled', () => {
 		const el = create()
 		el.markup = '{% button label="Go" disabled="false" /%}'
@@ -680,5 +694,28 @@ describe('props', () => {
 		el.markup = 'before{% progress value="lots" /%}after'
 		expect(el.querySelector('[role="progressbar"]')).toBeNull()
 		expect(el.textContent).toContain('after')
+	})
+})
+
+describe('fields written without their slash', () => {
+	const markup =
+		'{% form name="f" %}{% input name="a" %}{% toggle name="b" label="B" %}{% button action="submit:f" label="Go" /%}{% /form %}{% divider %}after {% stat label="S" value="1" %} end'
+
+	// Field ids are unique to each element
+	const html = (el: Element) => el.innerHTML.replace(/ (id|for)="[^"]*"/g, '')
+
+	it('renders every one, streamed or not', () => {
+		const whole = create()
+		whole.markup = markup
+		expect(whole.querySelectorAll('form input')).toHaveLength(2)
+		expect(whole.querySelectorAll('form button[type="submit"]').length).toBeGreaterThan(0)
+		expect(whole.textContent).toContain('after')
+		expect(whole.textContent).toContain('end')
+		for (const size of [1, 7, 40]) {
+			const el = create()
+			for (let i = 0; i < markup.length; i += size) el.push(markup.slice(i, i + size))
+			el.done()
+			expect(html(el), `chunk ${size}`).toBe(html(whole))
+		}
 	})
 })

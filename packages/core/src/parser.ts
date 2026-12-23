@@ -6,6 +6,8 @@ import type { ASTNode, ComponentNode, ParseError, ParseMeta, ProseNode } from '.
 export interface ParserOptions {
 	dropUnknown?: boolean
 	knownTags?: Set<string>
+	/** Tags that take no body. One written without its "/" is closed for the model. */
+	voidTags?: Set<string>
 }
 
 export class StreamingParser {
@@ -13,12 +15,16 @@ export class StreamingParser {
 	private completedNodes: ASTNode[] = []
 	private bodyStack: BodyFrame[] = []
 	private errors: ParseError[] = []
+	// Backticks: the run being read, and the length of the run that opened the current code
+	private tickRun = 0
+	private codeTicks = 0
 	private options: Required<ParserOptions>
 
 	constructor(options?: ParserOptions) {
 		this.options = {
 			dropUnknown: options?.dropUnknown ?? true,
 			knownTags: options?.knownTags ?? new Set(),
+			voidTags: options?.voidTags ?? new Set(),
 		}
 	}
 
@@ -27,7 +33,7 @@ export class StreamingParser {
 		const newNodes: ASTNode[] = []
 
 		for (const token of tokens) {
-			newNodes.push(...this.processToken(token))
+			this.processToken(token, newNodes)
 		}
 
 		// Merge leading prose node with last completed node if both are prose
@@ -58,9 +64,10 @@ export class StreamingParser {
 		const newNodes: ASTNode[] = []
 
 		for (const token of remaining) {
-			newNodes.push(...this.processToken(token))
+			this.processToken(token, newNodes)
 		}
 
+		this.closeVoid(newNodes)
 		while (this.bodyStack.length > 0) {
 			const frame = this.popFrame()
 			this.errors.push({
@@ -153,27 +160,65 @@ export class StreamingParser {
 		this.completedNodes = []
 		this.bodyStack = []
 		this.errors = []
+		this.tickRun = 0
+		this.codeTicks = 0
 	}
 
-	private processToken(token: Token): ASTNode[] {
-		const nodes: ASTNode[] = []
+	private processToken(token: Token, out: ASTNode[]): void {
+		if (token.type === TokenType.PROSE) {
+			this.trackCode(token.raw)
+		} else {
+			this.endTickRun()
+			// A tag we don't know, shown as code, is template syntax the reader should see.
+			// Known tags still render: models sometimes fence their components by mistake.
+			const inCode = this.codeTicks > 0 || (this.isInBody() && this.takesCode(this.currentFrame()))
+			if (inCode && !this.isKnown(token.name ?? '')) {
+				this.trackCode(token.raw)
+				this.handleProse(token.raw, out)
+				return
+			}
+		}
 
 		switch (token.type) {
 			case TokenType.PROSE:
-				this.handleProse(token.raw, nodes)
+				this.handleProse(token.raw, out)
 				break
 			case TokenType.TAG_SELF_CLOSE:
-				this.handleSelfClose(token, nodes)
+				this.handleSelfClose(token, out)
 				break
 			case TokenType.TAG_OPEN:
-				this.handleOpen(token)
+				this.handleOpen(token, out)
 				break
 			case TokenType.TAG_CLOSE:
-				this.handleClose(token, nodes)
+				this.handleClose(token, out)
 				break
 		}
+	}
 
-		return nodes
+	private trackCode(text: string): void {
+		for (const char of text) {
+			if (char === '`') {
+				this.tickRun++
+				continue
+			}
+			this.endTickRun()
+			// shortcut: inline code ends at a newline, so a stray backtick can't turn the
+			// rest into code; track blank lines instead if models wrap code spans
+			if (char === '\n' && this.codeTicks < 3) this.codeTicks = 0
+		}
+	}
+
+	private endTickRun(): void {
+		if (this.tickRun === 0) return
+		if (this.codeTicks === 0) {
+			this.codeTicks = this.tickRun
+		} else if (
+			this.tickRun === this.codeTicks ||
+			(this.codeTicks >= 3 && this.tickRun > this.codeTicks)
+		) {
+			this.codeTicks = 0
+		}
+		this.tickRun = 0
 	}
 
 	private handleProse(content: string, out: ASTNode[]): void {
@@ -205,6 +250,7 @@ export class StreamingParser {
 			return
 		}
 
+		this.closeVoid(out)
 		const props = parseAttributes(token.attrs ?? '')
 		const node: ComponentNode = {
 			type: 'component',
@@ -221,7 +267,7 @@ export class StreamingParser {
 		}
 	}
 
-	private handleOpen(token: Token): void {
+	private handleOpen(token: Token, out: ASTNode[]): void {
 		const name = token.name ?? ''
 		if (!this.isKnown(name)) {
 			this.errors.push({
@@ -233,6 +279,7 @@ export class StreamingParser {
 			return
 		}
 
+		this.closeVoid(out)
 		this.bodyStack.push({
 			name,
 			props: parseAttributes(token.attrs ?? ''),
@@ -261,6 +308,8 @@ export class StreamingParser {
 			return
 		}
 
+		if (frameIdx < this.bodyStack.length - 1) this.closeVoid(out)
+
 		// force-close anything nested above the matching opener
 		while (this.bodyStack.length > frameIdx + 1) {
 			const orphan = this.popFrame()
@@ -283,12 +332,45 @@ export class StreamingParser {
 		}
 	}
 
+	/**
+	 * Close an innermost tag that takes no body, putting the text it collected
+	 * after it. This waits for the next component rather than closing on sight,
+	 * because models do sometimes write a body and a closing tag.
+	 */
+	private closeVoid(out: ASTNode[]): void {
+		if (!this.isInBody() || !this.options.voidTags.has(this.currentFrame().name)) return
+		const frame = this.popFrame()
+		const target = this.isInBody() ? this.currentFrame().children : out
+		if (this.takesCode(frame)) target.push(this.buildComponentNode(frame))
+		else target.push(this.buildComponentNode({ ...frame, children: [] }), ...frame.children)
+	}
+
+	/**
+	 * Models often write code as the body of a code-block instead of its `code` prop.
+	 * A custom code-block that takes children is not in voidTags and keeps them.
+	 */
+	private takesCode(frame: BodyFrame): boolean {
+		return (
+			frame.name === 'code-block' &&
+			!('code' in frame.props) &&
+			this.options.voidTags.has(frame.name)
+		)
+	}
+
 	private buildComponentNode(frame: BodyFrame): ComponentNode {
+		const takesCode = this.takesCode(frame)
+		const code = takesCode
+			? frame.children
+					.map((c) => (c.type === 'prose' ? c.content : ''))
+					.join('')
+					.replace(/^[ \t]*\r?\n/, '')
+					.trimEnd()
+			: ''
 		return {
 			type: 'component',
 			name: frame.name,
-			props: frame.props,
-			children: frame.children,
+			props: code ? { ...frame.props, code } : frame.props,
+			children: takesCode ? [] : frame.children,
 			selfClosing: false,
 		}
 	}

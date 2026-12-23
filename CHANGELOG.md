@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-23
+
+This release handles the small mistakes AI models make when they write components.
+
+**Do I need to change anything?** Only if you create a `StreamingParser` yourself. Pass it `voidTags: registry.voidTags()` to get the two fixes marked with *.
+
+### Added
+- Checkboxes can be `required`, so a form can't be submitted until the box is ticked. Useful for "I agree" boxes.
+
+### Fixed
+- Forgetting the `/` in a tag like `{% input name="email" %}` no longer hides the components after it.*
+- Code written between `{% code-block %}` and `{% /code-block %}` now shows up instead of an empty box.*
+- Template code in an answer, such as a Jinja `{% for %}` example, no longer disappears from the text.
+- Line breaks written as `\n` in a value now show as line breaks, and patterns like `\d+` keep their backslash.
+- Values written the JavaScript way, such as `values={[1, 2]}` or text in backticks, now work.
+- Text around an unknown tag stays together instead of being split into two pieces.
+
 ## [0.9.2] - 2026-12-18
 
 ### Changed
@@ -183,7 +200,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial release of **`@mdocui/core`** (streaming Markdoc parser, component registry, prompt generator) and **`@mdocui/react`** (React renderer with built-in components).
 
-[Unreleased]: https://github.com/mdocui/mdocui/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/mdocui/mdocui/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/mdocui/mdocui/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/mdocui/mdocui/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/mdocui/mdocui/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/mdocui/mdocui/compare/v0.8.1...v0.9.0

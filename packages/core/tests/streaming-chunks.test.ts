@@ -36,18 +36,27 @@ const FIXTURES: Record<string, string> = {
 ] /%}`,
 	bracesInProse: 'Use { and % separately, and {not a tag} and 100% done.',
 	stringWithDelimiters: '{% badge label="literal {% and %} inside" /%}',
+	templateLiteral: '{% code-block code=`{% for x in "y %}` /%} after `code`',
+	jsxBraces: '{% chart type="bar" labels={["a", "b"]} values={[1, 2]} /%}',
+	unknownTags: 'Use {% for %} and {% endfor %} to loop.',
+	tagsAsCode:
+		'Use `{% for %}`, ``{% if `x` %}`` or `{%` and `%}`.\n```jinja\n{% for a in `b` %}\n{% endfor %}\n```\n{% nope %}{% divider /%}',
+	missingSlash:
+		'{% card %}{% divider %} a {% stat label="A" value="1" %} b{% /card %}{% divider %} c',
+	codeAsBody:
+		'{% card %}{% code-block language="jinja" %}\n{% for a in b %}\n  `{{ a }}\n{% endfor %}\n{% /code-block %}{% /card %}',
 	adjacent: '{% divider /%}{% divider /%}{% divider /%}',
 }
 
 function parseInChunks(input: string, size: number) {
-	const parser = new StreamingParser({ knownTags })
+	const parser = new StreamingParser({ knownTags, voidTags: registry.voidTags() })
 	for (let i = 0; i < input.length; i += size) parser.write(input.slice(i, i + size))
 	parser.flush()
 	return { nodes: parser.getNodes(), errors: parser.getMeta().errors }
 }
 
 function parseAtBoundaries(input: string, boundaries: number[]) {
-	const parser = new StreamingParser({ knownTags })
+	const parser = new StreamingParser({ knownTags, voidTags: registry.voidTags() })
 	let prev = 0
 	for (const b of [...boundaries, input.length]) {
 		if (b > prev) parser.write(input.slice(prev, b))
@@ -96,7 +105,7 @@ describe('chunking does not change the result', () => {
 	}
 
 	it('splits the opening delimiter across a chunk boundary', () => {
-		const parser = new StreamingParser({ knownTags })
+		const parser = new StreamingParser({ knownTags, voidTags: registry.voidTags() })
 		parser.write('text {')
 		parser.write('% divider /%}')
 		parser.flush()
@@ -106,7 +115,7 @@ describe('chunking does not change the result', () => {
 	})
 
 	it('splits the closing delimiter across a chunk boundary', () => {
-		const parser = new StreamingParser({ knownTags })
+		const parser = new StreamingParser({ knownTags, voidTags: registry.voidTags() })
 		parser.write('{% divider /%')
 		parser.write('}')
 		parser.flush()
@@ -115,7 +124,7 @@ describe('chunking does not change the result', () => {
 	})
 
 	it('keeps a trailing brace as prose when the stream ends', () => {
-		const parser = new StreamingParser({ knownTags })
+		const parser = new StreamingParser({ knownTags, voidTags: registry.voidTags() })
 		parser.write('done {')
 		parser.flush()
 		const prose = parser
@@ -154,7 +163,7 @@ describe('Tokenizer across chunk boundaries', () => {
 
 describe('getSnapshot', () => {
 	const parserWith = (text: string) => {
-		const p = new StreamingParser({ knownTags })
+		const p = new StreamingParser({ knownTags, voidTags: registry.voidTags() })
 		p.write(text)
 		return p
 	}

@@ -69,6 +69,11 @@ export class ComponentRegistry {
 		return new Set(this.components.keys())
 	}
 
+	/** Components that take no body. */
+	voidTags(): Set<string> {
+		return new Set(this.names().filter((name) => this.components.get(name)?.children === 'none'))
+	}
+
 	/**
 	 * The props to render a component with: parsed when valid (coerced, defaults
 	 * filled), the raw props when invalid and coercing, or null when invalid and

@@ -186,7 +186,7 @@ All 24 are always available. `createRegistry()` from `@mdocui/core` returns them
 | Input | `input` | Text input field. Props: `name`, `label?`, `placeholder?`, `type?`, `required?` |
 | Textarea | `textarea` | Multi-line text input. Props: `name`, `label?`, `placeholder?`, `rows?`, `required?` |
 | Select | `select` | Dropdown select. Props: `name`, `label?`, `options`, `placeholder?`, `required?` |
-| Checkbox | `checkbox` | Toggle checkbox. Props: `name`, `label`, `checked?` |
+| Checkbox | `checkbox` | Toggle checkbox. Props: `name`, `label`, `checked?`, `required?` |
 | Toggle | `toggle` | On/off switch. Props: `name`, `label`, `checked?` |
 | Form | `form` | Groups inputs; submits collected state. Props: `name`, `action?` |
 

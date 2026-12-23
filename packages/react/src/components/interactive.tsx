@@ -282,6 +282,7 @@ export function Select({ props, className, onAction, isStreaming }: ComponentPro
 export function Checkbox({ props, className, onAction, isStreaming }: ComponentProps) {
 	const name = props.name as string
 	const label = props.label as string
+	const required = (props.required as boolean) ?? false
 	const [isChecked, setIsChecked] = useState((props.checked as boolean) ?? false)
 	const themed = !!className
 
@@ -309,6 +310,8 @@ export function Checkbox({ props, className, onAction, isStreaming }: ComponentP
 			<input
 				type="checkbox"
 				name={name}
+				required={required}
+				aria-required={required || undefined}
 				checked={isChecked}
 				disabled={isStreaming}
 				aria-disabled={isStreaming || undefined}

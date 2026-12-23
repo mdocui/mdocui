@@ -154,6 +154,7 @@ export const checkbox = defineComponent({
 		name: z.string().describe('Field name for form state'),
 		label: z.string().describe('Checkbox label text'),
 		checked: flag().optional().describe('Default checked state'),
+		required: flag().optional().describe('Must be ticked to submit the form, e.g. consent'),
 	}),
 	children: 'none',
 })

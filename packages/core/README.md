@@ -25,7 +25,7 @@ The LLM writes a single stream containing both standard markdown and `{% %}` com
 - **Prose nodes** -- everything outside `{% %}` delimiters. This is standard markdown (headings, bold, lists, code blocks, etc.) and is passed through as-is for a markdown renderer to handle.
 - **Component nodes** -- everything inside `{% %}` delimiters. The parser extracts the tag name, parses attributes, and validates props against the registry's Zod schemas.
 
-The `{%` sequence never appears in normal prose or fenced code blocks, so the tokenizer can reliably detect tag boundaries character-by-character during streaming -- no lookahead or backtracking required.
+The `{%` sequence is rare in normal prose, so the tokenizer can detect tag boundaries character-by-character during streaming, without backtracking. When a model shows template syntax as code (`{% for %}` in backticks or a fence), tags that are not registered stay in the prose. Registered tags always render, even inside a fence.
 
 ---
 
@@ -66,6 +66,7 @@ import { StreamingParser } from '@mdocui/core'
 
 const parser = new StreamingParser({
   knownTags: new Set(['card', 'button']),
+  voidTags: new Set(['button']), // or registry.voidTags()
   dropUnknown: true, // default -- silently drops unknown tags
 })
 
@@ -95,6 +96,7 @@ parser.reset()
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `knownTags` | `Set<string>` | `new Set()` (allow all) | Tags the parser accepts. Empty set allows everything. |
+| `voidTags` | `Set<string>` | `new Set()` | Tags that take no body. One written without its `/` is closed at the next component instead of swallowing it. |
 | `dropUnknown` | `boolean` | `true` | When `true`, unknown tags are silently dropped. When `false`, they are emitted as prose. |
 
 ---
@@ -140,6 +142,7 @@ registry.get('alert')       // ComponentDefinition | undefined
 registry.names()            // ['alert', ...]
 registry.all()              // ComponentDefinition[]
 registry.knownTags()        // Set<string>
+registry.voidTags()         // Set<string>, components with children: 'none'
 registry.whileOpen('alert') // 'progressive' | 'complete'
 
 // Validate props against the Zod schema

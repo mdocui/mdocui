@@ -40,7 +40,10 @@ export function useRenderer({
 	// Parsed once during the first render; effects never run on the server.
 	const [seed] = useState(() => {
 		if (!initialContent) return null
-		const parser = new StreamingParser({ knownTags: registry.knownTags() })
+		const parser = new StreamingParser({
+			knownTags: registry.knownTags(),
+			voidTags: registry.voidTags(),
+		})
 		parser.write(initialContent)
 		if (!initialStreaming) parser.flush()
 		return {
@@ -79,6 +82,7 @@ export function useRenderer({
 		if (!parserRef.current) {
 			parserRef.current = new StreamingParser({
 				knownTags: registryRef.current.knownTags(),
+				voidTags: registryRef.current.voidTags(),
 			})
 		}
 		return parserRef.current

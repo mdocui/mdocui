@@ -55,10 +55,8 @@ describe('StreamingParser', () => {
 	it('silently drops unknown tags', () => {
 		const p = new StreamingParser({ knownTags })
 		const nodes = p.write('Hello {% unknown /%} world')
-		// unknown tag is dropped, but prose around it still flows
-		expect(nodes).toHaveLength(2)
-		expect((nodes[0] as ProseNode).content).toBe('Hello ')
-		expect((nodes[1] as ProseNode).content).toBe(' world')
+		// unknown tag is dropped, and the prose around it is one node, as when streamed
+		expect(nodes).toEqual([{ type: 'prose', content: 'Hello  world' }])
 	})
 
 	it('handles incomplete tag across chunks', () => {
@@ -431,5 +429,136 @@ describe('progress reporting while streaming', () => {
 		// response renders nothing for long stretches
 		expect(count(true)).toBeLessThan(count(false))
 		expect(count(true)).toBeLessThanOrEqual(2)
+	})
+})
+
+describe('voidTags', () => {
+	const parse = (input: string) => {
+		const p = new StreamingParser({ voidTags: new Set(['input', 'divider', 'code']) })
+		p.write(input)
+		p.flush()
+		return { nodes: p.getNodes(), errors: p.getMeta().errors }
+	}
+
+	it('reads a missing slash as if it were there', () => {
+		const slashed =
+			'{% form %}\n{% input name="a" /%}\n{% input name="b" /%}\n{% tip %}x{% /tip %}{% /form %}{% divider /%} end'
+		const { nodes, errors } = parse(slashed.replaceAll(' /%}', ' %}'))
+		const asSlashed = JSON.stringify(parse(slashed).nodes).replaceAll('true', 'false')
+		expect(JSON.stringify(nodes)).toBe(asSlashed)
+		expect(errors).toEqual([])
+	})
+
+	it('keeps a body that has its own closing tag', () => {
+		const { nodes, errors } = parse('{% code %}let a{% /code %} end')
+		expect(nodes).toEqual([
+			{
+				type: 'component',
+				name: 'code',
+				props: {},
+				children: [{ type: 'prose', content: 'let a' }],
+				selfClosing: false,
+			},
+			{ type: 'prose', content: ' end' },
+		])
+		expect(errors).toEqual([])
+	})
+
+	it('does not close it for a stray closing tag', () => {
+		const { nodes, errors } = parse('{% code %}a{% /nope %}b{% /code %}')
+		expect(nodes).toHaveLength(1)
+		expect(errors.map((e) => e.code)).toEqual(['malformed'])
+	})
+})
+
+describe('template code shown as code', () => {
+	const parse = (input: string) => {
+		const p = new StreamingParser({ knownTags: new Set(['card']) })
+		p.write(input)
+		p.flush()
+		return { nodes: p.getNodes(), errors: p.getMeta().errors.map((e) => e.tagName) }
+	}
+
+	it.each([
+		['inline code', 'Use `{% for x in y %}` and `{% /for %}`.'],
+		['a longer inline run', 'Use ``{% if `x` %}`` here.'],
+		['a fence', '```jinja\n{% for x in y %}\n  `{{ x }}`\n{% endfor %}\n```\ndone'],
+		['a fence still streaming', '```\n{% if x %}'],
+		['bare delimiters', 'Between `{%` and `%}`.'],
+	])('keeps %s as text', (_, input) => {
+		expect(parse(input)).toEqual({ nodes: [{ type: 'prose', content: input }], errors: [] })
+	})
+
+	it.each([
+		['after inline code', '`a` {% nope %}b'],
+		['after a fence', '```\na\n```\n{% nope %}b'],
+		['on the line after a stray backtick', 'a ` b\n{% nope %}c'],
+	])('still drops an unknown tag %s', (_, input) => {
+		expect(parse(input)).toEqual({
+			nodes: [{ type: 'prose', content: input.replace('{% nope %}', '') }],
+			errors: ['nope'],
+		})
+	})
+
+	it('keeps it inside a component, and renders a fenced component', () => {
+		const { nodes, errors } = parse('```\n{% card %}`{% for %}`{% /card %}\n```')
+		expect(nodes.map((n) => n.type)).toEqual(['prose', 'component', 'prose'])
+		expect(nodes[1]).toMatchObject({ children: [{ type: 'prose', content: '`{% for %}`' }] })
+		expect(errors).toEqual([])
+	})
+
+	it('forgets open code on reset', () => {
+		const p = new StreamingParser({ knownTags: new Set(['card']) })
+		p.write('```\n')
+		p.reset()
+		p.write('{% nope %}')
+		expect(p.getNodes()).toEqual([])
+	})
+})
+
+describe('code written as the body of a code-block', () => {
+	const make = (voidTags = new Set(['code-block'])) =>
+		new StreamingParser({ knownTags: new Set(['card', 'code-block']), voidTags })
+	const parse = (input: string, p = make()) => {
+		p.write(input)
+		p.flush()
+		return { nodes: p.getNodes(), errors: p.getMeta().errors }
+	}
+
+	it('becomes the code prop, keeping indentation and template tags', () => {
+		const { nodes, errors } = parse(
+			'{% code-block language="jinja" %}\n  {% for a in b %}\n{{ a }}\n{% endfor %}\n{% /code-block %}',
+		)
+		expect(nodes).toEqual([
+			{
+				type: 'component',
+				name: 'code-block',
+				props: { language: 'jinja', code: '  {% for a in b %}\n{{ a }}\n{% endfor %}' },
+				children: [],
+				selfClosing: false,
+			},
+		])
+		expect(errors).toEqual([])
+	})
+
+	it('is in the snapshot while it streams', () => {
+		const p = make()
+		p.write('{% code-block %}\nlet a')
+		expect(p.getSnapshot()).toMatchObject([{ props: { code: 'let a' }, children: [], open: true }])
+	})
+
+	it('ends at the next component when never closed', () => {
+		const { nodes } = parse('{% code-block %}\nlet a\n{% card %}x{% /card %}')
+		expect(nodes).toMatchObject([{ props: { code: 'let a' } }, { name: 'card' }])
+	})
+
+	it('leaves a code prop alone', () => {
+		const { nodes } = parse('{% code-block code="a" %} after')
+		expect(nodes).toMatchObject([{ props: { code: 'a' } }, { type: 'prose', content: ' after' }])
+	})
+
+	it('leaves a custom code-block that takes children alone', () => {
+		const { nodes } = parse('{% code-block %}let a{% /code-block %}', make(new Set()))
+		expect(nodes).toMatchObject([{ props: {}, children: [{ content: 'let a' }] }])
 	})
 })
