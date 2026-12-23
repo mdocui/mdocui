@@ -7,16 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+This release handles the small mistakes AI models make when they write components.
+
+**Do I need to change anything?** Only if you create a `StreamingParser` yourself. Pass it `voidTags: registry.voidTags()` to get the two fixes marked with *.
+
 ### Added
-- `checkbox` takes `required`: the form does not submit until the box is ticked, for example for consent. Works in `@mdocui/react` and `@mdocui/web-components`.
+- Checkboxes can be `required`, so a form can't be submitted until the box is ticked. Useful for "I agree" boxes.
 
 ### Fixed
-- `parseAttributes` (`@mdocui/core`) reads `\n`, `\t` and `\r` in quoted values as whitespace and keeps the backslash of other escapes, so `pattern="\d+"` is no longer read as `d+`.
-- Accept template literals (``code=`...` ``) and JSX braces (`values={[1, 2]}`, `value={75}`) as attribute values, which models often write.
-- A component that takes no body but is written without its `/`, such as `{% input name="email" %}`, no longer swallows the components after it. `StreamingParser` takes a `voidTags` option for this, filled by the new `ComponentRegistry.voidTags()`; pass it if you create a parser yourself.
-- `StreamingParser` no longer splits the prose around a dropped unknown tag into separate nodes when both arrive in one `write()`.
-- Template syntax shown as code, such as `` `{% for %}` `` or a fenced Jinja example, stays in the text instead of being dropped as an unknown tag. Known components inside a fence still render.
-- Code written as the body of a `code-block`, `{% code-block %}...{% /code-block %}`, is now shown. It fills the `code` prop when that is missing. This needs `voidTags` too.
+- Forgetting the `/` in a tag like `{% input name="email" %}` no longer hides the components after it.*
+- Code written between `{% code-block %}` and `{% /code-block %}` now shows up instead of an empty box.*
+- Template code in an answer, such as a Jinja `{% for %}` example, no longer disappears from the text.
+- Line breaks written as `\n` in a value now show as line breaks, and patterns like `\d+` keep their backslash.
+- Values written the JavaScript way, such as `values={[1, 2]}` or text in backticks, now work.
+- Text around an unknown tag stays together instead of being split into two pieces.
 
 ## [0.9.2] - 2026-12-18
 

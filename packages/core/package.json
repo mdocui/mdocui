@@ -32,7 +32,6 @@
 		"zod": "catalog:"
 	},
 	"devDependencies": {
-		"@types/node": "^26.6.12",
 		"tsup": "catalog:",
 		"vitest": "catalog:"
 	},
