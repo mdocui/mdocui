@@ -43,6 +43,8 @@ const FIXTURES: Record<string, string> = {
 		'Use `{% for %}`, ``{% if `x` %}`` or `{%` and `%}`.\n```jinja\n{% for a in `b` %}\n{% endfor %}\n```\n{% nope %}{% divider /%}',
 	missingSlash:
 		'{% card %}{% divider %} a {% stat label="A" value="1" %} b{% /card %}{% divider %} c',
+	codeAsBody:
+		'{% card %}{% code-block language="jinja" %}\n{% for a in b %}\n  `{{ a }}\n{% endfor %}\n{% /code-block %}{% /card %}',
 	adjacent: '{% divider /%}{% divider /%}{% divider /%}',
 }
 

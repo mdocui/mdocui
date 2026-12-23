@@ -171,7 +171,8 @@ export class StreamingParser {
 			this.endTickRun()
 			// A tag we don't know, shown as code, is template syntax the reader should see.
 			// Known tags still render: models sometimes fence their components by mistake.
-			if (this.codeTicks > 0 && !this.isKnown(token.name ?? '')) {
+			const inCode = this.codeTicks > 0 || (this.isInBody() && this.takesCode(this.currentFrame()))
+			if (inCode && !this.isKnown(token.name ?? '')) {
 				this.trackCode(token.raw)
 				this.handleProse(token.raw, out)
 				return
@@ -340,15 +341,36 @@ export class StreamingParser {
 		if (!this.isInBody() || !this.options.voidTags.has(this.currentFrame().name)) return
 		const frame = this.popFrame()
 		const target = this.isInBody() ? this.currentFrame().children : out
-		target.push(this.buildComponentNode({ ...frame, children: [] }), ...frame.children)
+		if (this.takesCode(frame)) target.push(this.buildComponentNode(frame))
+		else target.push(this.buildComponentNode({ ...frame, children: [] }), ...frame.children)
+	}
+
+	/**
+	 * Models often write code as the body of a code-block instead of its `code` prop.
+	 * A custom code-block that takes children is not in voidTags and keeps them.
+	 */
+	private takesCode(frame: BodyFrame): boolean {
+		return (
+			frame.name === 'code-block' &&
+			!('code' in frame.props) &&
+			this.options.voidTags.has(frame.name)
+		)
 	}
 
 	private buildComponentNode(frame: BodyFrame): ComponentNode {
+		const takesCode = this.takesCode(frame)
+		const code = takesCode
+			? frame.children
+					.map((c) => (c.type === 'prose' ? c.content : ''))
+					.join('')
+					.replace(/^[ \t]*\r?\n/, '')
+					.trimEnd()
+			: ''
 		return {
 			type: 'component',
 			name: frame.name,
-			props: frame.props,
-			children: frame.children,
+			props: code ? { ...frame.props, code } : frame.props,
+			children: takesCode ? [] : frame.children,
 			selfClosing: false,
 		}
 	}
