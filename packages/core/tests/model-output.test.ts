@@ -13,19 +13,6 @@ const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f)
 
 // Mistakes not handled yet. Fixing one fails its test until the entry is removed.
 const KNOWN_PROBLEMS: Record<string, string[]> = {
-	// {% for %} shown as code, in backticks or a fence, is dropped from the text
-	'deepseek-v3.2/template-code.md': [
-		'unknown_tag else',
-		'unknown_tag endfor',
-		'unknown_tag endif',
-		'unknown_tag for',
-		'unknown_tag if',
-	],
-	'qwen3-coder-480b/template-code.md': [
-		'unknown_tag else',
-		'unknown_tag endfor',
-		'unknown_tag for',
-	],
 	// code written as the body instead of the code prop
 	'qwen3-coder-480b/code-help.md': ['invalid code-block.code'],
 	// a consent checkbox marked required, which checkbox does not support

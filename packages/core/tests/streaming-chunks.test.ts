@@ -38,7 +38,9 @@ const FIXTURES: Record<string, string> = {
 	stringWithDelimiters: '{% badge label="literal {% and %} inside" /%}',
 	templateLiteral: '{% code-block code=`{% for x in "y %}` /%} after `code`',
 	jsxBraces: '{% chart type="bar" labels={["a", "b"]} values={[1, 2]} /%}',
-	unknownTags: 'Use `{% for %}` and `{% endfor %}` to loop.',
+	unknownTags: 'Use {% for %} and {% endfor %} to loop.',
+	tagsAsCode:
+		'Use `{% for %}`, ``{% if `x` %}`` or `{%` and `%}`.\n```jinja\n{% for a in `b` %}\n{% endfor %}\n```\n{% nope %}{% divider /%}',
 	missingSlash:
 		'{% card %}{% divider %} a {% stat label="A" value="1" %} b{% /card %}{% divider %} c',
 	adjacent: '{% divider /%}{% divider /%}{% divider /%}',

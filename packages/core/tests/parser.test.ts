@@ -470,3 +470,48 @@ describe('voidTags', () => {
 		expect(errors.map((e) => e.code)).toEqual(['malformed'])
 	})
 })
+
+describe('template code shown as code', () => {
+	const parse = (input: string) => {
+		const p = new StreamingParser({ knownTags: new Set(['card']) })
+		p.write(input)
+		p.flush()
+		return { nodes: p.getNodes(), errors: p.getMeta().errors.map((e) => e.tagName) }
+	}
+
+	it.each([
+		['inline code', 'Use `{% for x in y %}` and `{% /for %}`.'],
+		['a longer inline run', 'Use ``{% if `x` %}`` here.'],
+		['a fence', '```jinja\n{% for x in y %}\n  `{{ x }}`\n{% endfor %}\n```\ndone'],
+		['a fence still streaming', '```\n{% if x %}'],
+		['bare delimiters', 'Between `{%` and `%}`.'],
+	])('keeps %s as text', (_, input) => {
+		expect(parse(input)).toEqual({ nodes: [{ type: 'prose', content: input }], errors: [] })
+	})
+
+	it.each([
+		['after inline code', '`a` {% nope %}b'],
+		['after a fence', '```\na\n```\n{% nope %}b'],
+		['on the line after a stray backtick', 'a ` b\n{% nope %}c'],
+	])('still drops an unknown tag %s', (_, input) => {
+		expect(parse(input)).toEqual({
+			nodes: [{ type: 'prose', content: input.replace('{% nope %}', '') }],
+			errors: ['nope'],
+		})
+	})
+
+	it('keeps it inside a component, and renders a fenced component', () => {
+		const { nodes, errors } = parse('```\n{% card %}`{% for %}`{% /card %}\n```')
+		expect(nodes.map((n) => n.type)).toEqual(['prose', 'component', 'prose'])
+		expect(nodes[1]).toMatchObject({ children: [{ type: 'prose', content: '`{% for %}`' }] })
+		expect(errors).toEqual([])
+	})
+
+	it('forgets open code on reset', () => {
+		const p = new StreamingParser({ knownTags: new Set(['card']) })
+		p.write('```\n')
+		p.reset()
+		p.write('{% nope %}')
+		expect(p.getNodes()).toEqual([])
+	})
+})

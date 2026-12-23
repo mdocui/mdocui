@@ -15,6 +15,9 @@ export class StreamingParser {
 	private completedNodes: ASTNode[] = []
 	private bodyStack: BodyFrame[] = []
 	private errors: ParseError[] = []
+	// Backticks: the run being read, and the length of the run that opened the current code
+	private tickRun = 0
+	private codeTicks = 0
 	private options: Required<ParserOptions>
 
 	constructor(options?: ParserOptions) {
@@ -157,9 +160,24 @@ export class StreamingParser {
 		this.completedNodes = []
 		this.bodyStack = []
 		this.errors = []
+		this.tickRun = 0
+		this.codeTicks = 0
 	}
 
 	private processToken(token: Token, out: ASTNode[]): void {
+		if (token.type === TokenType.PROSE) {
+			this.trackCode(token.raw)
+		} else {
+			this.endTickRun()
+			// A tag we don't know, shown as code, is template syntax the reader should see.
+			// Known tags still render: models sometimes fence their components by mistake.
+			if (this.codeTicks > 0 && !this.isKnown(token.name ?? '')) {
+				this.trackCode(token.raw)
+				this.handleProse(token.raw, out)
+				return
+			}
+		}
+
 		switch (token.type) {
 			case TokenType.PROSE:
 				this.handleProse(token.raw, out)
@@ -174,6 +192,32 @@ export class StreamingParser {
 				this.handleClose(token, out)
 				break
 		}
+	}
+
+	private trackCode(text: string): void {
+		for (const char of text) {
+			if (char === '`') {
+				this.tickRun++
+				continue
+			}
+			this.endTickRun()
+			// shortcut: inline code ends at a newline, so a stray backtick can't turn the
+			// rest into code; track blank lines instead if models wrap code spans
+			if (char === '\n' && this.codeTicks < 3) this.codeTicks = 0
+		}
+	}
+
+	private endTickRun(): void {
+		if (this.tickRun === 0) return
+		if (this.codeTicks === 0) {
+			this.codeTicks = this.tickRun
+		} else if (
+			this.tickRun === this.codeTicks ||
+			(this.codeTicks >= 3 && this.tickRun > this.codeTicks)
+		) {
+			this.codeTicks = 0
+		}
+		this.tickRun = 0
 	}
 
 	private handleProse(content: string, out: ASTNode[]): void {
