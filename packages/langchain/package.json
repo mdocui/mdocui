@@ -32,8 +32,8 @@
 		"@langchain/core": "^1.0.0"
 	},
 	"devDependencies": {
-		"@langchain/core": "~1.5.5",
-		"@langchain/langgraph": "~1.8.1",
+		"@langchain/core": "~1.5.7",
+		"@langchain/langgraph": "~1.8.2",
 		"@langchain/langgraph-sdk": "~1.18.3",
 		"tsup": "catalog:",
 		"typescript": "catalog:",
