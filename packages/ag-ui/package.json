@@ -32,8 +32,8 @@
 		"@ag-ui/core": "^1.0.0"
 	},
 	"devDependencies": {
-		"@ag-ui/client": "^1.0.5",
-		"@ag-ui/core": "^1.0.5",
+		"@ag-ui/client": "^1.0.7",
+		"@ag-ui/core": "^1.0.7",
 		"@mdocui/react": "workspace:^",
 		"@mdocui/web-components": "workspace:^",
 		"@types/react": "^19.3.4",
