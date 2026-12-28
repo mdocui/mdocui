@@ -38,7 +38,7 @@ export function chart({ props, className }: PureArgs): VElement {
 	const labels = Array.isArray(props.labels) ? props.labels : []
 	const values = Array.isArray(props.values) ? (props.values as number[]).map(Number) : []
 	const title = props.title as string | undefined
-	const max = values.reduce((a, b) => Math.max(a, b), 1)
+	const max = values.reduce((a, b) => (Number.isFinite(b) ? Math.max(a, b) : a), 0) || 1
 	const themed = !!className
 
 	const titleNode: VNode = title
@@ -94,9 +94,8 @@ export function chart({ props, className }: PureArgs): VElement {
 							h('div', {
 								'data-mdocui-chart-bar': true,
 								style: {
-									// 44px is the room the value and label take in the same column
-									height: `calc((100% - 44px) * ${Math.max(val / max, 0.04)})`,
-									flexShrink: 0,
+									// grow into a share of the height the value and label leave
+									flex: `${Number.isFinite(val) ? Math.max(val / max, 0.04) : 0.04} 0 0px`,
 									background: 'currentColor',
 									...(themed ? {} : { borderRadius: '4px 4px 0 0', minHeight: '4px' }),
 								},
@@ -109,9 +108,16 @@ export function chart({ props, className }: PureArgs): VElement {
 										fontSize: '11px',
 										marginTop: '6px',
 										opacity: 0.5,
+										// one line each, so every bar starts at the same height;
+										// zero width keeps a long label from widening its column
+										width: 0,
+										minWidth: '100%',
+										whiteSpace: 'nowrap',
+										overflow: 'hidden',
+										textOverflow: 'ellipsis',
 									}),
 								},
-								labels[i] as string,
+								String(labels[i] ?? '') || '\u00a0',
 							),
 						),
 					),
