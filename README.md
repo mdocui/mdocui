@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="https://mdocui.github.io">Documentation</a> · <a href="https://mdocui.vercel.app">Live Demo</a> · <a href="https://www.npmjs.com/org/mdocui">npm</a>
+  <a href="https://mdocui.github.io">Documentation</a> · <a href="https://mdocui.dev">Live Demo</a> · <a href="https://www.npmjs.com/org/mdocui">npm</a>
 </p>
 
 > **Beta** -- mdocUI is under active development. The API may change between minor versions. We follow [semver](https://semver.org/) and will reach 1.0 once the API stabilizes.
@@ -32,8 +32,8 @@ LLMs write natural markdown **and** drop interactive UI components in the same s
 </p>
 
 <table>
-<tr><td align="center" width="50%"><a href="https://mdocui.vercel.app/demo/analytics"><img src="https://raw.githubusercontent.com/mdocui/.github/main/assets/demo-analytics.gif" alt="mdocUI Product analytics demo: stat grids, charts and cohort tables" width="400"></a><br><sub><b>Product analytics</b>: stat grids, charts and cohort tables</sub></td><td align="center" width="50%"><a href="https://mdocui.vercel.app/demo/booking"><img src="https://raw.githubusercontent.com/mdocui/.github/main/assets/demo-booking.gif" alt="mdocUI Booking assistant demo: forms, selects and availability badges" width="400"></a><br><sub><b>Booking assistant</b>: forms, selects and availability badges</sub></td></tr>
-<tr><td align="center" width="50%"><a href="https://mdocui.vercel.app/demo/trip"><img src="https://raw.githubusercontent.com/mdocui/.github/main/assets/demo-trip.gif" alt="mdocUI Trip planner demo: day-by-day cards, budget bars and links" width="400"></a><br><sub><b>Trip planner</b>: day-by-day cards, budget bars and links</sub></td><td align="center" width="50%"><a href="https://mdocui.vercel.app/demo/code"><img src="https://raw.githubusercontent.com/mdocui/.github/main/assets/demo-code.gif" alt="mdocUI Code helper demo: code blocks, before and after tabs, callouts" width="400"></a><br><sub><b>Code helper</b>: code blocks, before and after tabs, callouts</sub></td></tr>
+<tr><td align="center" width="50%"><a href="https://mdocui.dev/demo/analytics"><img src="https://raw.githubusercontent.com/mdocui/.github/main/assets/demo-analytics.gif" alt="mdocUI Product analytics demo: stat grids, charts and cohort tables" width="400"></a><br><sub><b>Product analytics</b>: stat grids, charts and cohort tables</sub></td><td align="center" width="50%"><a href="https://mdocui.dev/demo/booking"><img src="https://raw.githubusercontent.com/mdocui/.github/main/assets/demo-booking.gif" alt="mdocUI Booking assistant demo: forms, selects and availability badges" width="400"></a><br><sub><b>Booking assistant</b>: forms, selects and availability badges</sub></td></tr>
+<tr><td align="center" width="50%"><a href="https://mdocui.dev/demo/trip"><img src="https://raw.githubusercontent.com/mdocui/.github/main/assets/demo-trip.gif" alt="mdocUI Trip planner demo: day-by-day cards, budget bars and links" width="400"></a><br><sub><b>Trip planner</b>: day-by-day cards, budget bars and links</sub></td><td align="center" width="50%"><a href="https://mdocui.dev/demo/code"><img src="https://raw.githubusercontent.com/mdocui/.github/main/assets/demo-code.gif" alt="mdocUI Code helper demo: code blocks, before and after tabs, callouts" width="400"></a><br><sub><b>Code helper</b>: code blocks, before and after tabs, callouts</sub></td></tr>
 </table>
 
 ```
