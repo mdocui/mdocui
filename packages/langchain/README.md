@@ -2,6 +2,8 @@
 
 Stream [LangChain](https://js.langchain.com) and [LangGraph](https://langchain-ai.github.io/langgraphjs/) output into mdocUI renderers: the `<mdoc-ui>` element, `useRenderer()`, or anything with `push`, `done` and `reset`.
 
+See it running, with the code: [a LangChain agent with a tool call](https://mdocui.dev/examples/langgraph-generative-ui).
+
 ## Install
 
 ```bash

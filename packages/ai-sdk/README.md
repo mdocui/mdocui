@@ -2,6 +2,8 @@
 
 Render [Vercel AI SDK](https://ai-sdk.dev) `useChat` messages as mdocUI generative UI.
 
+See it running, with the code: [a `useChat` app with a tool call](https://mdocui.dev/examples/vercel-ai-sdk-generative-ui).
+
 ## Install
 
 ```bash
