@@ -94,7 +94,9 @@ export function chart({ props, className }: PureArgs): VElement {
 							h('div', {
 								'data-mdocui-chart-bar': true,
 								style: {
-									height: `${Math.max((val / max) * 100, 4)}%`,
+									// 44px is the room the value and label take in the same column
+									height: `calc((100% - 44px) * ${Math.max(val / max, 0.04)})`,
+									flexShrink: 0,
 									background: 'currentColor',
 									...(themed ? {} : { borderRadius: '4px 4px 0 0', minHeight: '4px' }),
 								},

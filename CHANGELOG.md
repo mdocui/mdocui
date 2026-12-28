@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Chart bars are in proportion to their values. The tallest bars used to be cut to the same height.
+
 ## [0.10.0] - 2026-12-23
 
 This release handles the small mistakes AI models make when they write components.
