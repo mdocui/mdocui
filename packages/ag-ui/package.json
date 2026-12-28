@@ -42,7 +42,7 @@
 		"vitest": "catalog:",
 		"zod": "catalog:"
 	},
-	"homepage": "https://mdocui.github.io",
+	"homepage": "https://mdocui.dev",
 	"license": "MIT",
 	"repository": {
 		"type": "git",

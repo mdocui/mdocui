@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="https://mdocui.github.io">Documentation</a> · <a href="https://mdocui.dev">Live Demo</a> · <a href="https://www.npmjs.com/org/mdocui">npm</a>
+  <a href="https://mdocui.dev/docs">Documentation</a> · <a href="https://mdocui.dev">Live Demo</a> · <a href="https://www.npmjs.com/org/mdocui">npm</a>
 </p>
 
 > **Beta** -- mdocUI is under active development. The API may change between minor versions. We follow [semver](https://semver.org/) and will reach 1.0 once the API stabilizes.
@@ -417,7 +417,7 @@ Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for the full g
 ## For AI Agents
 
 - [SKILL.md](SKILL.md) — implementation guide for AI coding agents
-- [llms.txt](https://mdocui.github.io/llms.txt) — machine-readable project summary for LLM crawlers
+- [llms.txt](https://mdocui.dev/llms.txt) — machine-readable project summary for LLM crawlers
 
 **Install as a Claude Code skill:**
 

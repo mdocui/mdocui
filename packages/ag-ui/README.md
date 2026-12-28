@@ -2,6 +2,8 @@
 
 Stream [AG-UI](https://docs.ag-ui.com) agent runs into mdocUI renderers: the `<mdoc-ui>` element, `useRenderer()`, or anything with `push`, `done` and `reset`.
 
+See it running, with the code: [an AG-UI agent and the page that draws its answers](https://mdocui.dev/examples/ag-ui-generative-ui).
+
 ## Install
 
 ```bash

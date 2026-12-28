@@ -43,7 +43,7 @@
 		"@mdocui/web-components": "workspace:^",
 		"@types/react": "^19.3.4"
 	},
-	"homepage": "https://mdocui.github.io",
+	"homepage": "https://mdocui.dev",
 	"license": "MIT",
 	"repository": {
 		"type": "git",
