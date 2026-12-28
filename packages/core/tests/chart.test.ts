@@ -45,6 +45,22 @@ describe('chart bars', () => {
 	})
 })
 
+describe('values that are not numbers', () => {
+	const props = { labels: ['A', 'B', 'C'], values: [25, 'n/a', 75] }
+
+	it('show as a dash above the bar', () => {
+		expect(parts('value', props).map((v) => v.children)).toEqual([[25], ['–'], [75]])
+	})
+
+	it('show as a dash in a pie legend and stay out of the total', () => {
+		expect(parts('legend-item', { ...props, type: 'pie' }).map((v) => v.children)).toEqual([
+			['A: 25 (25%)'],
+			['B: –'],
+			['C: 75 (75%)'],
+		])
+	})
+})
+
 describe('chart labels', () => {
 	const props = { labels: ['A long label', 0], values: [1, 2, 3] }
 

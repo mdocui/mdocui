@@ -63,6 +63,8 @@ export function chart({ props, className }: PureArgs): VElement {
 							alignItems: 'flex-end',
 							gap: themed ? undefined : '6px',
 							height: themed ? undefined : '140px',
+							// many bars with long numbers scroll instead of widening the page
+							overflowX: themed ? undefined : 'auto',
 						},
 					},
 					...values.map((val, i) =>
@@ -89,7 +91,7 @@ export function chart({ props, className }: PureArgs): VElement {
 										marginBottom: '4px',
 									}),
 								},
-								val,
+								Number.isFinite(val) ? val : '–',
 							),
 							h('div', {
 								'data-mdocui-chart-bar': true,
@@ -133,15 +135,16 @@ export function chart({ props, className }: PureArgs): VElement {
 						style: { display: 'flex', gap: themed ? undefined : '12px', flexWrap: 'wrap' },
 					},
 					...labels.map((label, i) => {
-						const total = values.reduce((a, b) => a + b, 0)
+						const total = values.reduce((a, b) => (Number.isFinite(b) ? a + b : a), 0)
 						const pct = total > 0 ? Math.round((values[i] / total) * 100) : 0
+						const amount = Number.isFinite(values[i]) ? `${values[i]} (${pct}%)` : '–'
 						return h(
 							'span',
 							{
 								'data-mdocui-chart-legend-item': true,
 								style: styleUnless(className, { fontSize: '13px' }),
 							},
-							`${String(label)}: ${values[i]} (${pct}%)`,
+							`${String(label)}: ${amount}`,
 						)
 					}),
 				)
