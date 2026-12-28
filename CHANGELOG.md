@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Chart bars are in proportion to their values. The tallest bars used to be cut to the same height.
+- Charts with values below 1 use the full height, and one value that is not a number no longer flattens every bar. It shows as a dash.
+- Charts with many bars scroll sideways instead of overflowing a narrow container.
+- Long chart labels stay on one line and end in "…", so all bars start at the same height. Charts styled with your own class are not cut.
+
 ## [0.10.0] - 2026-12-23
 
 This release handles the small mistakes AI models make when they write components.

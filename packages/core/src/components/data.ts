@@ -38,7 +38,7 @@ export function chart({ props, className }: PureArgs): VElement {
 	const labels = Array.isArray(props.labels) ? props.labels : []
 	const values = Array.isArray(props.values) ? (props.values as number[]).map(Number) : []
 	const title = props.title as string | undefined
-	const max = values.reduce((a, b) => Math.max(a, b), 1)
+	const max = values.reduce((a, b) => (Number.isFinite(b) ? Math.max(a, b) : a), 0) || 1
 	const themed = !!className
 
 	const titleNode: VNode = title
@@ -63,6 +63,8 @@ export function chart({ props, className }: PureArgs): VElement {
 							alignItems: 'flex-end',
 							gap: themed ? undefined : '6px',
 							height: themed ? undefined : '140px',
+							// many bars with long numbers scroll instead of widening the page
+							overflowX: themed ? undefined : 'auto',
 						},
 					},
 					...values.map((val, i) =>
@@ -89,12 +91,13 @@ export function chart({ props, className }: PureArgs): VElement {
 										marginBottom: '4px',
 									}),
 								},
-								val,
+								Number.isFinite(val) ? val : '–',
 							),
 							h('div', {
 								'data-mdocui-chart-bar': true,
 								style: {
-									height: `${Math.max((val / max) * 100, 4)}%`,
+									// grow into a share of the height the value and label leave
+									flex: `${Number.isFinite(val) ? Math.max(val / max, 0.04) : 0.04} 0 0px`,
 									background: 'currentColor',
 									...(themed ? {} : { borderRadius: '4px 4px 0 0', minHeight: '4px' }),
 								},
@@ -107,9 +110,16 @@ export function chart({ props, className }: PureArgs): VElement {
 										fontSize: '11px',
 										marginTop: '6px',
 										opacity: 0.5,
+										// one line each, so every bar starts at the same height;
+										// zero width keeps a long label from widening its column
+										width: 0,
+										minWidth: '100%',
+										whiteSpace: 'nowrap',
+										overflow: 'hidden',
+										textOverflow: 'ellipsis',
 									}),
 								},
-								labels[i] as string,
+								String(labels[i] ?? '') || '\u00a0',
 							),
 						),
 					),
@@ -125,15 +135,16 @@ export function chart({ props, className }: PureArgs): VElement {
 						style: { display: 'flex', gap: themed ? undefined : '12px', flexWrap: 'wrap' },
 					},
 					...labels.map((label, i) => {
-						const total = values.reduce((a, b) => a + b, 0)
+						const total = values.reduce((a, b) => (Number.isFinite(b) ? a + b : a), 0)
 						const pct = total > 0 ? Math.round((values[i] / total) * 100) : 0
+						const amount = Number.isFinite(values[i]) ? `${values[i]} (${pct}%)` : '–'
 						return h(
 							'span',
 							{
 								'data-mdocui-chart-legend-item': true,
 								style: styleUnless(className, { fontSize: '13px' }),
 							},
-							`${String(label)}: ${values[i]} (${pct}%)`,
+							`${String(label)}: ${amount}`,
 						)
 					}),
 				)
