@@ -136,7 +136,7 @@ describe('mdoc-devtools', () => {
 		expect(field('Invalid props')).toBe('1')
 
 		el.push(' value="1" /%}{% /card %}')
-		expect(root.querySelector('summary .invalid')?.textContent).toMatch(/^title: /)
+		expect(root.querySelector('.body summary .invalid')?.textContent).toMatch(/^title: /)
 		expect(field('Invalid props')).toBe('2')
 		expect(field('Errors')).toBe('0')
 	})
