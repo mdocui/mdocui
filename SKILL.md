@@ -11,6 +11,7 @@ mdocUI is a generative UI library for LLMs. It uses Markdoc `{% %}` tag syntax i
 - `@mdocui/core`: streaming parser, component registry, prompt generator
 - `@mdocui/react`: React renderer, 24 theme-neutral components
 - `@mdocui/web-components`: `<mdoc-ui>` custom element for any framework, or none
+- `@mdocui/devtools`: `<mdoc-devtools>` panel to inspect and replay a streamed reply
 - `@mdocui/ai-sdk`: `<MdocMessage>` for AI SDK `useChat` messages
 - `@mdocui/ag-ui`: stream AG-UI agent runs into a renderer
 - `@mdocui/langchain`: stream LangChain and LangGraph output into a renderer
