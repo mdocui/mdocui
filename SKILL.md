@@ -278,6 +278,8 @@ onError={(event) => {
 }}
 ```
 
+To see parse errors and wrong props in the page during development, add the `<mdoc-devtools>` panel from `@mdocui/devtools`: https://mdocui.dev/docs/devtools.md
+
 ## Streaming API Route (Next.js)
 
 ```typescript

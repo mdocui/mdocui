@@ -2,6 +2,8 @@
 
 A browser panel for looking inside a streamed reply. It shows the parsed tree, what the parser is reading, and any parse errors or wrong props, and it can replay a reply chunk by chunk.
 
+[Docs](https://mdocui.dev/docs/devtools) · [Try it in the playground](https://mdocui.dev/playground)
+
 Part of the [mdocui](https://github.com/mdocui/mdocui) monorepo.
 
 ## Install

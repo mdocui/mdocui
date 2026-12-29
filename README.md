@@ -187,6 +187,10 @@ onError={(event) => {
 }}
 ```
 
+### 4. Find out why a reply looks wrong
+
+Add the [devtools](https://mdocui.dev/docs/devtools) panel while you develop. It shows the parsed tree, errors and wrong props, and replays a reply chunk by chunk. You can try it in the [playground](https://mdocui.dev/playground).
+
 ## Custom Components
 
 Every component receives `ComponentProps` and can be swapped:
