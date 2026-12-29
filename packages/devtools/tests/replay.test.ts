@@ -146,8 +146,13 @@ describe('replay', () => {
 		expect(errors()).toEqual([])
 
 		choose('Replay', 'This reply')
+		expect(progress()).toBe(`0 / ${Math.ceil([...REPLY].length / 4)} chunks`)
 		seekTo(Number(seek().max))
 		expect(tree()).toBe(live)
+
+		choose('Replay', 'Open body')
+		el.replaceContent('12345678')
+		expect(progress()).toBe('2 / 2 chunks')
 	})
 
 	it('has nothing to play before a reply arrives, and clears on reset', () => {

@@ -2,6 +2,7 @@ import type { StreamingParser } from '@mdocui/core'
 
 const TICK_MS = 60
 const CHUNK_SIZES = [1, 2, 4, 8, 16]
+const DEFAULT_SIZE = '4'
 const SAMPLES: Record<string, string> = {
 	'Split delimiters':
 		'{% callout type="info" %}\nStep through both delimiters one character at a time.\n{% /callout %}\n{% button action="continue" label="Continue" /%}',
@@ -29,12 +30,12 @@ export class Replay {
 		private onChange: () => void,
 	) {
 		this.el.setAttribute('aria-label', 'Replay')
-		this.size.value = '4'
+		this.size.value = DEFAULT_SIZE
 		this.seek.type = 'range'
 		this.seek.setAttribute('aria-label', 'Position')
 		this.source.addEventListener('change', () => {
 			const sample = SAMPLES[this.source.value]
-			if (sample) this.size.value = '1'
+			this.size.value = sample ? '1' : DEFAULT_SIZE
 			this.chars = [...(sample ?? this.reply)]
 			this.restart()
 		})
@@ -74,6 +75,8 @@ export class Replay {
 	load(reply: string): void {
 		this.pause()
 		this.parser = null
+		// A sample's chunk size of 1 would make a long reply take minutes
+		if (this.source.value in SAMPLES) this.size.value = DEFAULT_SIZE
 		this.source.value = 'This reply'
 		this.el.disabled = false
 		this.reply = reply

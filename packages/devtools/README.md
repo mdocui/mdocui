@@ -80,7 +80,7 @@ Some problems only show partway through a stream. When a reply has ended, use th
 | Chunk size | Characters in each chunk: 1, 2, 4, 8 or 16 |
 | Slider | Jumps to any position, forward or back |
 
-Replay happens in the panel only: your renderer keeps showing the finished reply. The controls are locked while a reply is arriving, so call `done()` when a reply is stopped early too. A new reply replaces the replay.
+Replay happens in the panel only: your renderer keeps showing the finished reply. The controls are locked while a reply is arriving, so call `done()` when a reply is stopped early too. A new reply replaces the replay. If you use `push()`, call `reset()` before each new reply.
 
 ## API
 
