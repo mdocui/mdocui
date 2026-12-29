@@ -43,6 +43,40 @@ devtools.replaceContent(text, { streaming: true })
 devtools.replaceContent(text)
 ```
 
+### React
+
+```tsx
+// Devtools.tsx
+import { createRegistry } from '@mdocui/core'
+import '@mdocui/devtools'
+import type { MdocDevtoolsElement } from '@mdocui/devtools'
+import { type HTMLAttributes, type RefAttributes, useEffect, useRef } from 'react'
+import { components } from './components' // the list you pass to useRenderer
+
+declare module 'react' {
+  namespace JSX {
+    interface IntrinsicElements {
+      'mdoc-devtools': HTMLAttributes<HTMLElement> & RefAttributes<MdocDevtoolsElement>
+    }
+  }
+}
+
+const registry = createRegistry(components)
+
+export function Devtools({ text, streaming }: { text: string; streaming: boolean }) {
+  const ref = useRef<MdocDevtoolsElement>(null)
+  useEffect(() => {
+    if (ref.current) ref.current.registry = registry
+  }, [])
+  useEffect(() => {
+    ref.current?.replaceContent(text, { streaming })
+  }, [text, streaming])
+  return <mdoc-devtools ref={ref} />
+}
+```
+
+Render it at the end of your app: `<Devtools text={text} streaming={isStreaming} />`.
+
 ## What it shows
 
 Partway through this reply:
