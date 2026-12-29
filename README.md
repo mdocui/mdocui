@@ -78,7 +78,7 @@ Body content here -- can include markdown or nested tags.
 
 ### Why `{% %}` works for streaming
 
-The character sequence `{%` is rare in normal prose and has no meaning in standard markdown, so a streaming parser can spot a tag as it arrives. Liquid and Jinja templates use it too, so template code inside backticks or a code block stays as text.
+The character sequence `{%` has no meaning in standard markdown, so a streaming parser can spot a tag as it arrives.
 
 The LLM writes both markdown **and** component tags in the same response. The parser separates them into prose nodes and component nodes as tokens arrive.
 
@@ -93,7 +93,7 @@ Tags sit directly in the markdown, so text and UI stay in the order the model wr
 | [json-render](https://github.com/vercel-labs/json-render) | JSON patches | Yes, with inline mode: text first, then patches | React, React Native, Vue, Svelte, Solid |
 | [AI SDK](https://ai-sdk.dev/docs/ai-sdk-ui/generative-user-interfaces) | Text and tool calls | Yes, as separate message parts | React, Vue, Svelte, Angular |
 
-OpenUI and json-render already have native Vue and Svelte renderers. Ours are [planned](#roadmap); until then, use the web component. The [full comparison](https://mdocui.dev/docs/mdocui-vs-openui-json-render-and-ai-sdk) shows the same reply in each format and when to pick which.
+The [full comparison](https://mdocui.dev/docs/mdocui-vs-openui-json-render-and-ai-sdk) shows the same reply in each format and when to pick which.
 
 ## Packages
 
