@@ -1,6 +1,6 @@
 {
 	"name": "@mdocui/react",
-	"version": "0.10.0",
+	"version": "0.10.1",
 	"description": "Open-source generative UI library for React: render charts, forms, tables and cards in streamed AI chat replies",
 	"type": "module",
 	"main": "./dist/index.cjs",

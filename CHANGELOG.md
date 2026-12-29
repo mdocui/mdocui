@@ -7,11 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-29
+
 ### Fixed
 - Chart bars are in proportion to their values. The tallest bars used to be cut to the same height.
 - Charts with values below 1 use the full height, and one value that is not a number no longer flattens every bar. It shows as a dash.
 - Charts with many bars scroll sideways instead of overflowing a narrow container.
 - Long chart labels stay on one line and end in "…", so all bars start at the same height. Charts styled with your own class are not cut.
+- Importing `@mdocui/web-components` during a server render no longer throws.
+
+### Changed
+- New npm descriptions, and links to the docs and examples at [mdocui.dev](https://mdocui.dev).
 
 ## [0.10.0] - 2026-12-23
 
@@ -206,7 +212,8 @@ This release handles the small mistakes AI models make when they write component
 ### Added
 - Initial release of **`@mdocui/core`** (streaming Markdoc parser, component registry, prompt generator) and **`@mdocui/react`** (React renderer with built-in components).
 
-[Unreleased]: https://github.com/mdocui/mdocui/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/mdocui/mdocui/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/mdocui/mdocui/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/mdocui/mdocui/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/mdocui/mdocui/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/mdocui/mdocui/compare/v0.9.0...v0.9.1
