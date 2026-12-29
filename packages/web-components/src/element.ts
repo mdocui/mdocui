@@ -22,6 +22,9 @@ export interface MdocUIErrorDetail {
 	props: Record<string, unknown>
 }
 
+// Lets the package be imported during a server render, where there is no DOM
+const Base = typeof HTMLElement === 'undefined' ? (class {} as typeof HTMLElement) : HTMLElement
+
 /**
  * Renders mdocUI markup into light DOM, so page CSS reaches the components.
  *
@@ -29,7 +32,7 @@ export interface MdocUIErrorDetail {
  * place; a component still arriving is rebuilt, so its handlers see its latest
  * content.
  */
-export class MdocUIElement extends HTMLElement {
+export class MdocUIElement extends Base {
 	private parser: StreamingParser | null = null
 	private registryValue: ComponentRegistry | null = null
 	private rendered: (Node | null)[] = []
