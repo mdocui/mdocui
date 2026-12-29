@@ -7,8 +7,10 @@ import {
 import { Tree } from './tree'
 
 const STYLES = `
-:host { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; border: 1px solid GrayText; border-radius: 6px; background: Canvas; color: CanvasText; font: 12px/1.6 ui-monospace, Menlo, Consolas, monospace; text-align: start; }
+:host { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; font: 12px/1.6 ui-monospace, Menlo, Consolas, monospace; text-align: start; }
 :host([hidden]) { display: none; }
+/* Not on :host, where a page reset such as Tailwind's would win */
+.panel { border: 1px solid GrayText; border-radius: 6px; background: Canvas; color: CanvasText; }
 .title { padding: 4px 10px; }
 .body { box-sizing: border-box; width: min(520px, calc(100vw - 34px)); max-height: 50vh; overflow: auto; padding: 8px 10px; border-top: 1px solid GrayText; }
 dl { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 0 0 8px; }
@@ -51,6 +53,7 @@ export class MdocDevtoolsElement extends Base {
 		this.errors.setAttribute('aria-label', 'Parse errors')
 		this.tree.el.setAttribute('aria-label', 'Parsed nodes')
 		const panel = document.createElement('details')
+		panel.className = 'panel'
 		const title = document.createElement('summary')
 		title.className = 'title'
 		title.textContent = 'mdocUI devtools'
