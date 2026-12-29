@@ -129,6 +129,25 @@ describe('mdoc-devtools', () => {
 		expect(root.querySelector('.props')?.textContent).toBe(' label="A" value=Infinity')
 	})
 
+	it('shows wrong props beside the component, once it has closed', () => {
+		const invalid = () => [...root.querySelectorAll('.invalid')].map((e) => e.textContent)
+		el.push('{% card title=5 %}{% chart type="pizza" labels=["A"] values=[1] /%}{% stat label="A"')
+		expect(invalid()).toEqual([expect.stringMatching(/^type: Invalid option/)])
+		expect(field('Invalid props')).toBe('1')
+
+		el.push(' value="1" /%}{% /card %}')
+		expect(root.querySelector('summary .invalid')?.textContent).toMatch(/^title: /)
+		expect(field('Invalid props')).toBe('2')
+		expect(field('Errors')).toBe('0')
+	})
+
+	it('accepts a code-block whose code comes from its body', () => {
+		el.push('{% code-block %}\nlet a')
+		expect(field('Invalid props')).toBe('0')
+		el.push(' = 1\n{% /code-block %}')
+		expect(field('Invalid props')).toBe('0')
+	})
+
 	it('lists parse errors, and clears them on reset', () => {
 		el.push('{% nope /%}{% card title="x" %}')
 		el.done()

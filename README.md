@@ -106,7 +106,7 @@ The [full comparison](https://mdocui.dev/docs/mdocui-vs-openui-json-render-and-a
 | [`@mdocui/langchain`](packages/langchain) | Stream LangChain and LangGraph output into any mdocUI renderer | Beta |
 | [`@mdocui/web-components`](packages/web-components) | `<mdoc-ui>` custom element — any framework, or none | Beta |
 | [`@mdocui/cli`](packages/cli) | Scaffold, generate system prompts, preview | Beta |
-| [`@mdocui/devtools`](packages/devtools) | `<mdoc-devtools>` panel: the parsed tree, parser state and errors while a reply streams, with replay | In development |
+| [`@mdocui/devtools`](packages/devtools) | `<mdoc-devtools>` panel: the parsed tree, parser state, errors and wrong props while a reply streams, with replay | Beta |
 
 ## Quick Start
 
@@ -448,7 +448,6 @@ Then invoke with `/mdocui` in Claude Code.
 - `@mdocui/nextjs` — App Router helpers, RSC-safe imports, route handler template
 
 **Developer tools**
-- `@mdocui/devtools` — browser panel for AST inspection, parse meta, streaming state
 - VS Code extension — syntax highlighting and autocomplete for `{% %}` tags
 
 **Milestone**

@@ -1,6 +1,6 @@
 {
 	"name": "@mdocui/langchain",
-	"version": "0.10.1",
+	"version": "0.11.0",
 	"description": "Generative UI for LangChain and LangGraph: render charts, forms and cards from streamed output with mdocUI",
 	"type": "module",
 	"main": "./dist/index.cjs",

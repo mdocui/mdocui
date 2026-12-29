@@ -1,10 +1,14 @@
 # @mdocui/devtools
 
-A browser panel for looking inside a streamed reply. It shows the parsed tree, what the parser is reading, and any parse errors, and it can replay a reply chunk by chunk.
+A browser panel for looking inside a streamed reply. It shows the parsed tree, what the parser is reading, and any parse errors or wrong props, and it can replay a reply chunk by chunk.
 
 Part of the [mdocui](https://github.com/mdocui/mdocui) monorepo.
 
-**In development.** The package is not on npm yet. To try it, build it from this repo with `pnpm install && pnpm build`.
+## Install
+
+```bash
+pnpm add -D @mdocui/devtools
+```
 
 ## Quick Start
 
@@ -50,7 +54,7 @@ Partway through this reply:
 the panel shows:
 
 ```
-Status streaming  Nodes 1  Open card  Reading stat  Buffered 18  Errors 0
+Status streaming  Nodes 1  Open card  Reading stat  Buffered 18  Errors 0  Invalid props 0
 
 ▼ card title="Sales" open
   "Up on last year."
@@ -64,6 +68,14 @@ Status streaming  Nodes 1  Open card  Reading stat  Buffered 18  Errors 0
 | Reading | The tag being read right now |
 | Buffered | Characters held until that tag is complete |
 | Errors | Unknown, unclosed or mismatched tags, listed below the fields |
+| Invalid props | Props that don't match the component's schema, shown beside the component |
+
+Props are checked when the component closes. For `{% chart type="pizza" labels=["A"] values=[1] /%}` the panel shows:
+
+```
+chart type="pizza" labels=["A"] values=[1]
+| type: Invalid option: expected one of "bar"|"line"|"pie"|"donut"
+```
 
 Rows you collapse stay collapsed while the reply streams.
 
@@ -90,7 +102,7 @@ Replay happens in the panel only: your renderer keeps showing the finished reply
 | `replaceContent(text, { streaming })` | Show the whole text so far. Leave out `streaming` when the reply has ended |
 | `done()` | Close the stream and flush |
 | `reset()` | Clear and start again |
-| `registry` | A `ComponentRegistry`; defaults to the built-ins. Pass your renderer's registry so your own tags are recognized. Setting it clears the panel |
+| `registry` | A `ComponentRegistry`; defaults to the built-ins. Pass your renderer's registry so your own tags are recognized and checked. Setting it clears the panel |
 
 The panel uses a shadow root, so page styles stay out. It follows the page's `color-scheme`. To move it to another corner, use CSS:
 

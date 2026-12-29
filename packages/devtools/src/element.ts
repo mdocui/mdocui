@@ -27,6 +27,7 @@ summary { cursor: pointer; }
 .open { font-style: italic; }
 .errors { margin-bottom: 8px; padding-left: 8px; border-left: 3px solid; }
 .errors:empty { display: none; }
+.invalid { display: block; padding-left: 8px; border-left: 3px solid; }
 fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 8px; padding: 0; border: 0; min-width: 0; }
 button, select { font: inherit; }
 input { flex: 1; min-width: 100px; }
@@ -47,7 +48,9 @@ export class MdocDevtoolsElement extends Base {
 	private status: 'idle' | 'streaming' | 'done' = 'idle'
 	private state = document.createElement('dl')
 	private errors = document.createElement('ul')
-	private tree = new Tree()
+	private tree = new Tree(({ name, props }) =>
+		this.registry.has(name) ? this.registry.validate(name, props).errors : [],
+	)
 	private replay = new Replay(
 		() => this.createParser(),
 		() => this.render(),
@@ -154,6 +157,7 @@ export class MdocDevtoolsElement extends Base {
 		const parser = this.replay.parser ?? this.parser
 		const meta: ParseMeta = parser?.getMeta() ?? { errors: [], nodeCount: 0, isComplete: true }
 		const nodes = parser?.getSnapshot() ?? []
+		this.tree.update(nodes)
 		const state: [string, string | number | undefined][] = [
 			['Status', this.replay.parser ? this.replay.status : this.status],
 			['Nodes', nodes.length],
@@ -161,6 +165,7 @@ export class MdocDevtoolsElement extends Base {
 			['Reading', meta.pendingTag],
 			['Buffered', meta.bufferLength],
 			['Errors', meta.errors.length],
+			['Invalid props', this.tree.el.getElementsByClassName('invalid').length],
 		]
 		this.state.replaceChildren(
 			...state.filter(([, value]) => value !== undefined).map(([k, v]) => field(k, String(v))),
@@ -173,7 +178,6 @@ export class MdocDevtoolsElement extends Base {
 			item.textContent = `${error.code}: ${error.message}`
 			this.errors.append(item)
 		}
-		this.tree.update(nodes)
 	}
 }
 

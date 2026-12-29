@@ -37,7 +37,7 @@ This is a pnpm monorepo with these packages:
 | `@mdocui/core` | `packages/core` | Streaming parser, registry, prompt generator |
 | `@mdocui/react` | `packages/react` | React renderer, 24 components, useRenderer hook |
 | `@mdocui/web-components` | `packages/web-components` | `<mdoc-ui>` custom element |
-| `@mdocui/devtools` | `packages/devtools` | `<mdoc-devtools>` panel, not on npm yet |
+| `@mdocui/devtools` | `packages/devtools` | `<mdoc-devtools>` panel for inspecting and replaying a reply |
 | `@mdocui/ai-sdk` | `packages/ai-sdk` | `<MdocMessage>` for AI SDK `useChat` messages |
 | `@mdocui/ag-ui` | `packages/ag-ui` | AG-UI event stream adapter |
 | `@mdocui/langchain` | `packages/langchain` | LangChain and LangGraph stream adapter |
