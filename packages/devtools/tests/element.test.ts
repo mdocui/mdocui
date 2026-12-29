@@ -106,6 +106,21 @@ describe('mdoc-devtools', () => {
 		expect(errors()).toEqual([])
 	})
 
+	it('keeps collapsed rows for the same finished reply, and drops them for a new one', () => {
+		const details = () => root.querySelector('details') as HTMLDetailsElement
+		el.replaceContent('{% card title="A" %}one{% /card %}')
+		details().open = false
+		el.replaceContent('{% card title="A" %}one{% /card %}')
+		expect(details().open).toBe(false)
+		el.replaceContent('{% card title="B" %}two', { streaming: true })
+		expect(details().open).toBe(true)
+	})
+
+	it('shows a number JSON has no form for', () => {
+		el.push('{% stat label="A" value=Infinity /%}')
+		expect(root.querySelector('.props')?.textContent).toBe(' label="A" value=Infinity')
+	})
+
 	it('lists parse errors, and clears them on reset', () => {
 		el.push('{% nope /%}{% card title="x" %}')
 		el.done()

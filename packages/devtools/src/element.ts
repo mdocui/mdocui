@@ -34,8 +34,8 @@ const Base = typeof HTMLElement === 'undefined' ? (class {} as typeof HTMLElemen
 export class MdocDevtoolsElement extends Base {
 	private parser: StreamingParser | null = null
 	private registryValue: ComponentRegistry | null = null
-	// Text the parser holds from replaceContent, while it can still be appended to
-	private streamedText: string | null = null
+	// Every chunk so far, joined
+	private text = ''
 	private status: 'idle' | 'streaming' | 'done' = 'idle'
 	private state = document.createElement('dl')
 	private errors = document.createElement('ul')
@@ -66,31 +66,27 @@ export class MdocDevtoolsElement extends Base {
 
 	/** Feed the next chunk of a streaming response. */
 	push(chunk: string): void {
-		this.streamedText = null
 		this.write(chunk)
 		this.render()
 	}
 
 	/** Show the whole text so far, for apps that hold the text instead of chunks. */
 	replaceContent(content: string, options?: { streaming?: boolean }): void {
-		if (this.streamedText !== null && content.startsWith(this.streamedText)) {
-			this.write(content.slice(this.streamedText.length))
+		// The same finished reply again, as when a framework re-renders
+		if (!options?.streaming && this.status === 'done' && content === this.text) return
+		if (this.status === 'streaming' && content.startsWith(this.text)) {
+			this.write(content.slice(this.text.length))
 		} else {
 			this.clear()
 			this.write(content)
 		}
-		if (!options?.streaming) {
-			this.done()
-			return
-		}
-		this.streamedText = content
-		this.render()
+		if (options?.streaming) this.render()
+		else this.done()
 	}
 
 	/** Close the stream, flushing anything the parser is still holding. */
 	done(): void {
 		this.parser?.flush()
-		this.streamedText = null
 		this.status = 'done'
 		this.render()
 	}
@@ -107,14 +103,17 @@ export class MdocDevtoolsElement extends Base {
 			voidTags: this.registry.voidTags(),
 		})
 		this.status = 'streaming'
+		this.text += chunk
 		this.parser.write(chunk)
 	}
 
 	private clear(): void {
 		this.parser = null
-		this.streamedText = null
+		this.text = ''
 		this.status = 'idle'
 		this.errors.replaceChildren()
+		// Otherwise a new reply would take over rows the reader collapsed in the last one
+		this.tree.update([])
 	}
 
 	private render(): void {

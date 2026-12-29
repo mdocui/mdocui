@@ -61,10 +61,15 @@ function fillRow(row: Row, node: ASTNode): void {
 		row.label.replaceChildren(part('text', JSON.stringify(node.content)))
 		return
 	}
-	const props = Object.entries(node.props).map(([k, v]) => ` ${k}=${JSON.stringify(v)}`)
+	const props = Object.entries(node.props).map(([k, v]) => ` ${k}=${show(v)}`)
 	row.label.replaceChildren(part('name', node.name), part('props', props.join('')))
 	if (node.open) row.label.append(part('open', ' open'))
 	if (row.list) syncRows(row.list, row.rows, node.children)
+}
+
+/** JSON, except that JSON has no Infinity and would show null. */
+function show(value: unknown): string {
+	return typeof value === 'number' ? String(value) : JSON.stringify(value)
 }
 
 function part(className: string, text: string): HTMLElement {
