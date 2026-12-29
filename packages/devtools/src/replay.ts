@@ -96,6 +96,7 @@ export class Replay {
 	}
 
 	private play(): void {
+		if (this.total === 0) return
 		if (!this.parser || this.position === this.total) this.go(0)
 		this.playButton.textContent = 'Pause'
 		this.timer = setInterval(() => {

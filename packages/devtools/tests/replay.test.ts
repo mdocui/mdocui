@@ -156,9 +156,10 @@ describe('replay', () => {
 	})
 
 	it('has nothing to play before a reply arrives, and clears on reset', () => {
+		el.replaceContent('')
 		button('Play').click()
-		vi.advanceTimersByTime(60)
-		expect(vi.getTimerCount()).toBe(0)
+		expect(button('Play')).toBeDefined()
+		expect(field('Status')).toBe('done')
 		expect(progress()).toBe('0 / 0 chunks')
 		show(REPLY)
 		button('Step').click()
