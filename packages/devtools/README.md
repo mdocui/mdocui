@@ -1,0 +1,90 @@
+# @mdocui/devtools
+
+A browser panel for looking inside a streamed reply. It shows the parsed tree, what the parser is reading, and any parse errors.
+
+Part of the [mdocui](https://github.com/mdocui/mdocui) monorepo.
+
+**In development.** The package is not on npm yet. To try it, build it from this repo with `pnpm install && pnpm build`.
+
+## Quick Start
+
+Importing the package registers `<mdoc-devtools>`. Feed it the same chunks as your renderer.
+
+```html
+<mdoc-ui></mdoc-ui>
+<mdoc-devtools></mdoc-devtools>
+
+<script type="module">
+  import '@mdocui/web-components'
+  import '@mdocui/devtools'
+
+  const ui = document.querySelector('mdoc-ui')
+  const devtools = document.querySelector('mdoc-devtools')
+
+  for await (const chunk of response) {
+    ui.push(chunk)
+    devtools.push(chunk)
+  }
+  ui.done()
+  devtools.done()
+</script>
+```
+
+If your app holds the whole message instead of chunks, as with `useChat` in the Vercel AI SDK, pass the text so far each time it changes:
+
+```js
+devtools.replaceContent(text, { streaming: true })
+
+// when the reply has ended
+devtools.replaceContent(text)
+```
+
+## What it shows
+
+Partway through this reply:
+
+```
+{% card title="Sales" %}Up on last year.{% stat label="Rev
+```
+
+the panel shows:
+
+```
+Status streaming  Nodes 1  Open card  Reading stat  Buffered 18  Errors 0
+
+▼ card title="Sales" open
+  "Up on last year."
+```
+
+| Field | Meaning |
+|---|---|
+| Status | `idle`, `streaming` or `done` |
+| Nodes | Top-level nodes, counting one that is still open |
+| Open | Tags waiting for their closing tag, outermost first |
+| Reading | The tag being read right now |
+| Buffered | Characters held until that tag is complete |
+| Errors | Unknown, unclosed or mismatched tags, listed below the fields |
+
+Rows you collapse stay collapsed while the reply streams.
+
+## API
+
+| Member | Description |
+|---|---|
+| `push(chunk)` | Feed the next chunk |
+| `replaceContent(text, { streaming })` | Show the whole text so far. Leave out `streaming` when the reply has ended |
+| `done()` | Close the stream and flush |
+| `reset()` | Clear and start again |
+| `registry` | A `ComponentRegistry`; defaults to the built-ins. Pass your renderer's registry so your own tags are recognized. Setting it clears the panel |
+
+The panel uses a shadow root, so page styles stay out. It takes its text color from the page, and you can size it with CSS:
+
+```css
+mdoc-devtools { height: 300px; }
+```
+
+Model output is shown as text, never as HTML. Importing the package during a server render does nothing. The only runtime dependency is `@mdocui/core`.
+
+## License
+
+MIT
