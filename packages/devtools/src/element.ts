@@ -4,6 +4,7 @@ import {
 	type ParseMeta,
 	StreamingParser,
 } from '@mdocui/core'
+import { Replay } from './replay'
 import { Tree } from './tree'
 
 const STYLES = `
@@ -26,6 +27,9 @@ summary { cursor: pointer; }
 .open { font-style: italic; }
 .errors { margin-bottom: 8px; padding-left: 8px; border-left: 3px solid; }
 .errors:empty { display: none; }
+fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 8px; padding: 0; border: 0; min-width: 0; }
+button, select { font: inherit; }
+input { flex: 1; min-width: 100px; }
 `
 
 // Lets the package be imported during a server render, where there is no DOM
@@ -44,6 +48,12 @@ export class MdocDevtoolsElement extends Base {
 	private state = document.createElement('dl')
 	private errors = document.createElement('ul')
 	private tree = new Tree()
+	private replay = new Replay(
+		() => this.createParser(),
+		() => this.render(),
+	)
+	// The parser whose errors are listed
+	private listed: StreamingParser | null = null
 
 	constructor() {
 		super()
@@ -59,11 +69,15 @@ export class MdocDevtoolsElement extends Base {
 		title.textContent = 'mdocUI devtools'
 		const body = document.createElement('div')
 		body.className = 'body'
-		body.append(this.state, this.errors, this.tree.el)
+		body.append(this.replay.el, this.state, this.errors, this.tree.el)
 		panel.append(title, body)
 		// A shadow root keeps page styles out of the panel
 		this.attachShadow({ mode: 'open' }).append(style, panel)
 		this.render()
+	}
+
+	disconnectedCallback(): void {
+		this.replay.pause()
 	}
 
 	/** Pass the renderer's registry, so your own tags are recognized here too. */
@@ -85,7 +99,7 @@ export class MdocDevtoolsElement extends Base {
 
 	/** Show the whole text so far, for apps that hold the text instead of chunks. */
 	replaceContent(content: string, options?: { streaming?: boolean }): void {
-		// The same finished reply again, as when a framework re-renders
+		// The same finished reply again, as when a framework re-renders: keep any replay
 		if (!options?.streaming && this.status === 'done' && content === this.text) return
 		if (this.status === 'streaming' && content.startsWith(this.text)) {
 			this.write(content.slice(this.text.length))
@@ -99,8 +113,10 @@ export class MdocDevtoolsElement extends Base {
 
 	/** Close the stream, flushing anything the parser is still holding. */
 	done(): void {
+		if (this.status === 'done') return
 		this.parser?.flush()
 		this.status = 'done'
+		this.replay.load(this.text)
 		this.render()
 	}
 
@@ -111,29 +127,35 @@ export class MdocDevtoolsElement extends Base {
 	}
 
 	private write(chunk: string): void {
-		this.parser ??= new StreamingParser({
-			knownTags: this.registry.knownTags(),
-			voidTags: this.registry.voidTags(),
-		})
+		this.parser ??= this.createParser()
 		this.status = 'streaming'
 		this.text += chunk
 		this.parser.write(chunk)
+		this.replay.lock()
+	}
+
+	private createParser(): StreamingParser {
+		return new StreamingParser({
+			knownTags: this.registry.knownTags(),
+			voidTags: this.registry.voidTags(),
+		})
 	}
 
 	private clear(): void {
 		this.parser = null
 		this.text = ''
 		this.status = 'idle'
-		this.errors.replaceChildren()
+		this.replay.load('')
 		// Otherwise a new reply would take over rows the reader collapsed in the last one
 		this.tree.update([])
 	}
 
 	private render(): void {
-		const meta: ParseMeta = this.parser?.getMeta() ?? { errors: [], nodeCount: 0, isComplete: true }
-		const nodes = this.parser?.getSnapshot() ?? []
+		const parser = this.replay.parser ?? this.parser
+		const meta: ParseMeta = parser?.getMeta() ?? { errors: [], nodeCount: 0, isComplete: true }
+		const nodes = parser?.getSnapshot() ?? []
 		const state: [string, string | number | undefined][] = [
-			['Status', this.status],
+			['Status', this.replay.parser ? this.replay.status : this.status],
 			['Nodes', nodes.length],
 			['Open', meta.openTags?.join(' > ')],
 			['Reading', meta.pendingTag],
@@ -143,7 +165,9 @@ export class MdocDevtoolsElement extends Base {
 		this.state.replaceChildren(
 			...state.filter(([, value]) => value !== undefined).map(([k, v]) => field(k, String(v))),
 		)
-		// A parser only ever adds errors, and clear() empties the list with the parser
+		// A parser only ever adds errors
+		if (parser !== this.listed) this.errors.replaceChildren()
+		this.listed = parser
 		for (const error of meta.errors.slice(this.errors.childElementCount)) {
 			const item = document.createElement('li')
 			item.textContent = `${error.code}: ${error.message}`
