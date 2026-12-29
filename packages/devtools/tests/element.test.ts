@@ -19,14 +19,22 @@ const field = (name: string) =>
 const rows = () => [...root.querySelectorAll('ul:not(.errors) li')]
 
 describe('mdoc-devtools', () => {
+	it('starts as a closed button, and keeps up with the reply while closed', () => {
+		const panel = root.querySelector('details') as HTMLDetailsElement
+		expect(panel.open).toBe(false)
+		expect(panel.querySelector('summary')?.textContent).toBe('mdocUI devtools')
+		el.push('Hi')
+		expect(panel.contains(root.querySelector('.text'))).toBe(true)
+	})
+
 	it('shows prose, components, props and nesting', () => {
 		el.push('Hi\n\n{% card title="Sales" %}{% stat label="A" value="1" /%}{% /card %}')
 		el.done()
 		expect(field('Status')).toBe('done')
 		expect(field('Nodes')).toBe('2')
 		expect(root.querySelector('.text')?.textContent).toBe('"Hi\\n\\n"')
-		expect(root.querySelector('summary')?.textContent).toBe('card title="Sales"')
-		expect(root.querySelector('details li')?.textContent).toBe('stat label="A" value="1"')
+		expect(root.querySelector('.body summary')?.textContent).toBe('card title="Sales"')
+		expect(root.querySelector('.body details li')?.textContent).toBe('stat label="A" value="1"')
 	})
 
 	it('shows what is open and what is being read while streaming', () => {
@@ -36,7 +44,7 @@ describe('mdoc-devtools', () => {
 		expect(field('Open')).toBe('card')
 		expect(field('Reading')).toBe('stat')
 		expect(Number(field('Buffered'))).toBeGreaterThan(0)
-		expect(root.querySelector('summary .open')).not.toBeNull()
+		expect(root.querySelector('.body summary .open')).not.toBeNull()
 
 		el.push('" value="1" /%}{% /card %}')
 		expect(field('Open')).toBeUndefined()
@@ -46,15 +54,15 @@ describe('mdoc-devtools', () => {
 
 	it('keeps a collapsed row collapsed and focused as more arrives', () => {
 		el.push('{% card title="Sales" %}Up')
-		const details = root.querySelector('details') as HTMLDetailsElement
-		const summary = root.querySelector('summary') as HTMLElement
+		const details = root.querySelector('.body details') as HTMLDetailsElement
+		const summary = root.querySelector('.body summary') as HTMLElement
 		details.open = false
 		summary.tabIndex = 0
 		summary.focus()
 
 		el.push(' again{% stat label="A" value="1" /%}')
 		el.push('{% /card %}Bye')
-		expect(root.querySelector('details')).toBe(details)
+		expect(root.querySelector('.body details')).toBe(details)
 		expect(details.open).toBe(false)
 		expect(root.activeElement).toBe(summary)
 		expect(details.querySelector('.text')?.textContent).toBe('"Up again"')
@@ -80,11 +88,11 @@ describe('mdoc-devtools', () => {
 		const whole = rows().map((r) => r.textContent)
 
 		el.replaceContent(text.slice(0, 26), { streaming: true })
-		const details = root.querySelector('details') as HTMLDetailsElement
+		const details = root.querySelector('.body details') as HTMLDetailsElement
 		details.open = false
 		expect(field('Status')).toBe('streaming')
 		for (let i = 27; i <= text.length; i++) el.replaceContent(text.slice(0, i), { streaming: true })
-		expect(root.querySelector('details')).toBe(details)
+		expect(root.querySelector('.body details')).toBe(details)
 		expect(details.open).toBe(false)
 
 		el.replaceContent(text)
@@ -107,7 +115,7 @@ describe('mdoc-devtools', () => {
 	})
 
 	it('keeps collapsed rows for the same finished reply, and drops them for a new one', () => {
-		const details = () => root.querySelector('details') as HTMLDetailsElement
+		const details = () => root.querySelector('.body details') as HTMLDetailsElement
 		el.replaceContent('{% card title="A" %}one{% /card %}')
 		details().open = false
 		el.replaceContent('{% card title="A" %}one{% /card %}')

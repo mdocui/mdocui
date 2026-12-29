@@ -7,8 +7,10 @@ import {
 import { Tree } from './tree'
 
 const STYLES = `
-:host { display: block; font: 12px/1.6 ui-monospace, Menlo, Consolas, monospace; overflow: auto; }
+:host { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; border: 1px solid GrayText; border-radius: 6px; background: Canvas; color: CanvasText; font: 12px/1.6 ui-monospace, Menlo, Consolas, monospace; text-align: start; }
 :host([hidden]) { display: none; }
+.title { padding: 4px 10px; }
+.body { box-sizing: border-box; width: min(520px, calc(100vw - 34px)); max-height: 50vh; overflow: auto; padding: 8px 10px; border-top: 1px solid GrayText; }
 dl { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 0 0 8px; }
 dl div { display: flex; gap: 6px; }
 dt { opacity: 0.75; }
@@ -28,7 +30,7 @@ summary { cursor: pointer; }
 const Base = typeof HTMLElement === 'undefined' ? (class {} as typeof HTMLElement) : HTMLElement
 
 /**
- * A panel showing what the parser made of a reply: the tree, its state and its
+ * A panel, floating over the page, showing what the parser made of a reply: the tree, its state and its
  * errors. Feed it the same chunks as the renderer.
  */
 export class MdocDevtoolsElement extends Base {
@@ -48,8 +50,16 @@ export class MdocDevtoolsElement extends Base {
 		this.errors.className = 'errors'
 		this.errors.setAttribute('aria-label', 'Parse errors')
 		this.tree.el.setAttribute('aria-label', 'Parsed nodes')
+		const panel = document.createElement('details')
+		const title = document.createElement('summary')
+		title.className = 'title'
+		title.textContent = 'mdocUI devtools'
+		const body = document.createElement('div')
+		body.className = 'body'
+		body.append(this.state, this.errors, this.tree.el)
+		panel.append(title, body)
 		// A shadow root keeps page styles out of the panel
-		this.attachShadow({ mode: 'open' }).append(style, this.state, this.errors, this.tree.el)
+		this.attachShadow({ mode: 'open' }).append(style, panel)
 		this.render()
 	}
 

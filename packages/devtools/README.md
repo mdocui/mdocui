@@ -8,7 +8,7 @@ Part of the [mdocui](https://github.com/mdocui/mdocui) monorepo.
 
 ## Quick Start
 
-Importing the package registers `<mdoc-devtools>`. Feed it the same chunks as your renderer.
+Importing the package registers `<mdoc-devtools>`. It floats over the page: click **mdocUI devtools** in the bottom right corner to open it. Put it at the end of `<body>` and feed it the same chunks as your renderer.
 
 ```html
 <mdoc-ui></mdoc-ui>
@@ -77,10 +77,10 @@ Rows you collapse stay collapsed while the reply streams.
 | `reset()` | Clear and start again |
 | `registry` | A `ComponentRegistry`; defaults to the built-ins. Pass your renderer's registry so your own tags are recognized. Setting it clears the panel |
 
-The panel uses a shadow root, so page styles stay out. It takes its text color from the page, and you can size it with CSS:
+The panel uses a shadow root, so page styles stay out. It follows the page's `color-scheme`. To move it to another corner, use CSS:
 
 ```css
-mdoc-devtools { height: 300px; }
+mdoc-devtools { right: auto; left: 16px; }
 ```
 
 Model output is shown as text, never as HTML. Importing the package during a server render does nothing. The only runtime dependency is `@mdocui/core`.
