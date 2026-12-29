@@ -21,9 +21,9 @@
 
 > **Beta** -- mdocUI is under active development. The API may change between minor versions. We follow [semver](https://semver.org/) and will reach 1.0 once the API stabilizes.
 
-Generative UI library for LLMs using Markdoc `{% %}` tag syntax inline with markdown prose.
+Open-source generative UI library for AI chat and apps. Works with React, or with any framework through web components.
 
-LLMs write natural markdown **and** drop interactive UI components in the same stream — charts, buttons, forms, tables, cards, and more. No custom DSL to learn, no JSON blocks, no JSX confusion.
+The model writes normal markdown and adds charts, forms, tables, cards and buttons where they help, using [Markdoc](https://github.com/markdoc/markdoc) `{% %}` tags. mdocUI renders both as the reply streams in.
 
 **Key features:** built-in prose rendering, component merging, CLI scaffolder, error boundaries, streaming animations, shimmer placeholders, prop validation, context data passthrough, configurable prompt verbosity, and accessible components.
 
@@ -78,21 +78,22 @@ Body content here -- can include markdown or nested tags.
 
 ### Why `{% %}` works for streaming
 
-The character sequence `{%` never appears in normal prose, standard markdown, or fenced code blocks. This makes it a reliable delimiter that a character-by-character streaming parser can detect without ambiguity -- no lookahead, no backtracking, no fragile heuristics.
+The character sequence `{%` is rare in normal prose and has no meaning in standard markdown, so a streaming parser can spot a tag as it arrives. Liquid and Jinja templates use it too, so template code inside backticks or a code block stays as text.
 
 The LLM writes both markdown **and** component tags in the same response. The parser separates them into prose nodes and component nodes as tokens arrive.
 
 ## Why mdocUI?
 
-| Approach | Prose? | Components? | Streaming? | Token efficient? |
-|----------|--------|-------------|------------|------------------|
-| Plain markdown | Yes | No | Yes | Yes |
-| OpenUI Lang | No | Yes | Yes | Yes |
-| JSON blocks in markdown | Yes | Yes | Fragile | No |
-| JSX in markdown | Yes | Yes | Fragile | No |
-| **mdocUI** | **Yes** | **Yes** | **Yes** | **Yes** |
+Tags sit directly in the markdown, so text and UI stay in the order the model wrote them. There is no separate code block or JSON to parse.
 
-Markdoc's `{% %}` delimiters are unambiguous — they never appear in normal prose or code, making streaming parsing reliable.
+| | The model writes | Text and UI in one reply | Renderers |
+|---|---|---|---|
+| **mdocUI** | Markdown with `{% %}` tags | Yes, a tag goes anywhere in the text | React, web components |
+| [OpenUI](https://github.com/thesysdev/openui) | OpenUI Lang | Yes, with `inlineMode`: the UI goes in a fenced code block | React, React Native, Vue, Svelte, Angular, SwiftUI, Jetpack Compose |
+| [json-render](https://github.com/vercel-labs/json-render) | JSON patches | Yes, with inline mode: text first, then patches | React, React Native, Vue, Svelte, Solid |
+| [AI SDK](https://ai-sdk.dev/docs/ai-sdk-ui/generative-user-interfaces) | Text and tool calls | Yes, as separate message parts | React, Vue, Svelte, Angular |
+
+OpenUI and json-render already have native Vue and Svelte renderers. Ours are [planned](#roadmap); until then, use the web component. The [full comparison](https://mdocui.dev/docs/mdocui-vs-openui-json-render-and-ai-sdk) shows the same reply in each format and when to pick which.
 
 ## Packages
 

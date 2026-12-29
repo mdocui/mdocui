@@ -1,7 +1,7 @@
 {
 	"name": "@mdocui/react",
 	"version": "0.10.0",
-	"description": "React adapter for mdocUI \u2014 Renderer, useRenderer hook, default generative UI components",
+	"description": "Open-source generative UI library for React: render charts, forms, tables and cards in streamed AI chat replies",
 	"type": "module",
 	"main": "./dist/index.cjs",
 	"module": "./dist/index.js",
