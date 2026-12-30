@@ -332,8 +332,8 @@ sanitizeHref('javascript:alert(1)') // undefined
 ```
 
 Supports bold, italic, bold+italic, strikethrough, inline code, links, headings
-(h1-h3), unordered and ordered lists, and paragraph breaks. `@mdocui/react`
-renders this via `SimpleMarkdown`.
+(h1-h3), unordered and ordered lists, fenced code, tables, quotes, and paragraph
+breaks. `@mdocui/react` renders this via `SimpleMarkdown`.
 
 ---
 

@@ -365,11 +365,11 @@ The built-in shimmer flickers during streaming because `pendingTag` toggles rapi
 
 `SimpleMarkdown` is a zero-dependency markdown renderer for prose nodes. Supports:
 - **Inline**: bold (`**`), italic (`*`), bold+italic (`***`), strikethrough (`~~`), inline code, links
-- **Block**: headings (h1-h3), unordered lists (`-`/`*`), ordered lists (`1.`/`1)`), paragraphs
+- **Block**: headings (h1-h3), unordered lists (`-`/`*`), ordered lists (`1.`/`1)`), fenced code, tables, quotes, paragraphs
 
 Headings and lists are detected line-by-line — no blank line separation required.
 
-Override with a full markdown renderer if you need GFM tables, images, or nested lists:
+Override with a full markdown renderer if you need syntax colours, images, or nested lists:
 
 ```tsx
 <Renderer

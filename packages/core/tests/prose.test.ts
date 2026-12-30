@@ -101,6 +101,65 @@ describe('parseBlocks', () => {
 		expect(blocks.map((b) => b.content)).toEqual(['one', 'two'])
 	})
 
+	it('reads fenced code as written, with its language', () => {
+		expect(parseBlocks('Run:\n```js title\n# a\n\n  - b\n```\nDone')).toEqual([
+			{ type: 'paragraph', content: 'Run:' },
+			{ type: 'code', content: '# a\n\n  - b', language: 'js' },
+			{ type: 'paragraph', content: 'Done' },
+		])
+		expect(parseBlocks('````\n```\na\n```\n````')).toEqual([
+			{ type: 'code', content: '```\na\n```' },
+		])
+		// still streaming
+		expect(parseBlocks('```\nlet a')).toEqual([{ type: 'code', content: 'let a' }])
+	})
+
+	it('keeps step numbers when code sits between the steps', () => {
+		expect(parseBlocks('1. a\n   ```\n   x\n     y\n   ```\n2. b')).toEqual([
+			{ type: 'olist', items: ['a'] },
+			{ type: 'code', content: 'x\n  y' },
+			{ type: 'olist', items: ['b'], start: 2 },
+		])
+	})
+
+	it('reads tables, and makes every row as long as the headers', () => {
+		expect(parseBlocks('Plans:\n| A | B |\n|---|:-:|\n| 1 | x \\| y |\n| 2 |\n\nEnd')).toEqual([
+			{ type: 'paragraph', content: 'Plans:' },
+			{
+				type: 'table',
+				headers: ['A', 'B'],
+				rows: [
+					['1', 'x | y'],
+					['2', ''],
+				],
+			},
+			{ type: 'paragraph', content: 'End' },
+		])
+		expect(parseBlocks('a | b\n--- | ---')).toEqual([
+			{ type: 'table', headers: ['a', 'b'], rows: [] },
+		])
+	})
+
+	it('leaves pipes in text alone', () => {
+		for (const text of ['a | b', 'a | b\nc | d', '| a | b |\n|---|'])
+			expect(parseBlocks(text)).toEqual([{ type: 'paragraph', content: text }])
+	})
+
+	it('reads quotes, flattening nested ones', () => {
+		expect(parseBlocks('> a\n> - b\n>> c\nd')).toEqual([
+			{ type: 'quote', content: 'a\n- b\nc' },
+			{ type: 'paragraph', content: 'd' },
+		])
+	})
+
+	it('stays fast on hostile input', () => {
+		const start = performance.now()
+		for (const text of ['|'.repeat(50_000), '- '.repeat(50_000), '>'.repeat(50_000)])
+			parseBlocks(`a|b\n${text}`)
+		parseBlocks(`a|b\n|${'-|'.repeat(50_000)}x`)
+		expect(performance.now() - start).toBeLessThan(1000)
+	})
+
 	it('returns nothing for empty or whitespace-only content', () => {
 		expect(parseBlocks('')).toEqual([])
 		expect(parseBlocks('   \n\n  ')).toEqual([])

@@ -13,11 +13,17 @@ function applyStyle(el: HTMLElement, style: Record<string, string | number | und
 /**
  * Build DOM from a shared element description. `slot` goes wherever the
  * description says. Text becomes a text node, so markup in model output shows
- * up as text instead of running.
+ * up as text instead of running. `text` renders each string, for strings that
+ * hold markdown.
  */
-export function renderVNode(node: VNode, slot: Node | Node[] | null): Node | Node[] | null {
+export function renderVNode(
+	node: VNode,
+	slot: Node | Node[] | null,
+	text?: (value: string) => Node | Node[],
+): Node | Node[] | null {
 	if (node === null || node === undefined || node === false) return null
 	if (node === SLOT) return slot
+	if (typeof node === 'string' && text) return text(node)
 	if (typeof node === 'string' || typeof node === 'number') {
 		return document.createTextNode(String(node))
 	}
@@ -40,7 +46,7 @@ export function renderVNode(node: VNode, slot: Node | Node[] | null): Node | Nod
 	}
 
 	for (const child of node.children) {
-		append(el, renderVNode(child, slot))
+		append(el, renderVNode(child, slot, text))
 	}
 
 	return el

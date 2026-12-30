@@ -719,3 +719,37 @@ describe('fields written without their slash', () => {
 		}
 	})
 })
+
+describe('code, tables and quotes in markdown', () => {
+	const markup =
+		'```js\n<b>\n```\n| **A** | B |\n|---|---|\n| `x` | y |\n\n> # Q\n> [l](javascript:x)\n\n3. c'
+
+	it('renders them, streamed or not', () => {
+		const whole = create()
+		whole.markup = markup
+		expect(whole.querySelector('pre code')?.textContent).toBe('<b>')
+		expect(whole.querySelector('pre code')?.getAttribute('data-language')).toBe('js')
+		expect(whole.querySelector('th strong')?.textContent).toBe('A')
+		expect(whole.querySelector('td code')?.textContent).toBe('x')
+		expect(whole.querySelector('blockquote h1')?.textContent).toBe('Q')
+		expect(whole.querySelector('blockquote a')).toBeNull()
+		expect(whole.querySelector('ol')?.getAttribute('start')).toBe('3')
+		for (const size of [1, 5]) {
+			const el = create()
+			for (let i = 0; i < markup.length; i += size) el.push(markup.slice(i, i + size))
+			el.done()
+			expect(el.innerHTML).toBe(whole.innerHTML)
+		}
+	})
+
+	it('drops a fence around a component, streamed or not', () => {
+		const fenced = 'Hi\n\n```\n{% card title="T" %}x{% /card %}\n```\n\nBye'
+		const el = create()
+		for (const char of fenced) el.push(char)
+		el.done()
+		expect(el.querySelector('[data-mdocui-card]')).not.toBeNull()
+		expect(el.querySelector('pre')).toBeNull()
+		expect(el.textContent).not.toContain('`')
+		expect(el.textContent).toContain('Bye')
+	})
+})
