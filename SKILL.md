@@ -54,7 +54,7 @@ const systemPrompt = generatePrompt(registry, {
   groups: defaultGroups,                          // component organization
   additionalRules: ['Use charts for data'],       // domain-specific guidance
   examples: ['{% chart type="bar" ... /%}'],      // expected output format
-  verbosity: 'default',                           // 'minimal' | 'default' | 'detailed'
+  verbosity: 'default',                           // 'minimal' | 'default'
 })
 // Pass systemPrompt as the system message to your LLM
 ```
@@ -65,7 +65,7 @@ The prompt merges two layers:
 - **Library layer** (auto): tag syntax, component signatures, composition rules
 - **App layer** (yours): preamble, rules, examples, groups
 
-The `verbosity` option controls prompt size: `minimal` (compact, tag names only), `default` (signatures + basic rules), `detailed` (full descriptions + examples).
+The `verbosity` option controls prompt size: `minimal` (component signatures only) or `default` (syntax rules, descriptions and examples).
 
 ### 3. Render with React
 

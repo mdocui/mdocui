@@ -11,10 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 This release adds a devtools panel for finding out why a reply looks wrong.
 
-**Do I need to change anything?** No.
+**Do I need to change anything?** No. If you pass `verbosity: 'detailed'` to `generatePrompt()`, change it to `'default'` before 0.12.0. The prompt stays the same.
 
 ### Added
 - `@mdocui/devtools`: a `<mdoc-devtools>` panel that floats over your page. It shows the parsed tree, parser state and errors while a reply streams, and wrong props beside the component they belong to. It can also replay a finished reply chunk by chunk. Thanks to @Shanvit7, whose replay work for the CLI preview (#32) this builds on.
+
+### Deprecated
+- `verbosity: 'detailed'` in `generatePrompt()`. It has always given the same prompt as `'default'`, and will be removed in 0.12.0.
 
 ### Fixed
 - An invalid props message about several props at once, such as `minLength must be <= maxLength`, no longer starts with a stray `: `.
