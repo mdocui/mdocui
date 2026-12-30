@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-30
+
+This release shows more of the markdown AI models write, and tells you when something is set up wrong.
+
+**Do I need to change anything?** No. If you style replies with your own CSS, check how code blocks, tables and quotes look, because they used to show as plain text.
+
+### Added
+- Fenced code blocks, tables and quotes in a reply now show as code blocks, tables and quotes, in React and web components.
+- `@mdocui/react` warns in development when text arrives after `done()` without a `reset()`, when a component is missing from `useRenderer` or `Renderer`, and when a click or form submit has no `onAction`. Each warning shows once.
+- `unhandledAction` (`@mdocui/react`), for wrappers around `Renderer` that want the same warning. `<MdocMessage>` and the code from `mdocui init` use it.
+
+### Fixed
+- A code fence that a model puts around components by mistake no longer shows up as stray backticks.
+- Numbered lists keep their numbers when something sits between the steps, instead of starting again at 1.
+
 ## [0.11.0] - 2026-12-30
 
 This release adds a devtools panel for finding out why a reply looks wrong.
