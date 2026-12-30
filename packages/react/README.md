@@ -94,7 +94,7 @@ Renders an `ASTNode[]` tree into React elements with the 24 built-ins plus your 
 |------|------|---------|-------------|
 | `nodes` | `ASTNode[]` | required | AST from `useRenderer` or `StreamingParser` |
 | `components` | `MdocComponent[]` | — | Your components from `component()`; one with a built-in's name replaces it (see below) |
-| `onAction` | `ActionHandler` | no-op | Callback for interactive events |
+| `onAction` | `ActionHandler` | warns in development | Callback for interactive events |
 | `onError` | `(event: ComponentErrorEvent) => void` | — | Callback when a component throws during render. Receives `{ componentName, error, props }` |
 | `isStreaming` | `boolean` | `false` | Whether the LLM is still streaming |
 | `meta` | `ParseMeta` | — | Parse metadata from `useRenderer` — enables shimmer for pending components |
@@ -114,6 +114,21 @@ The Renderer checks props against each component's schema before rendering. Vali
 ```
 
 Each node is resolved once, so re-renders do not validate again. Write components to tolerate unexpected values, since raw props carry no type guarantee.
+
+---
+
+## Development Warnings
+
+These mistakes used to fail silently. Each now logs one `console.warn` in development, and nothing in production:
+
+| Warning | Fix |
+|---------|-----|
+| `push() after done() is ignored` | Call `reset()` before each new reply |
+| `Unknown component "weather" was left out` | Add it to the `components` you pass to `useRenderer`. If it isn't yours, the model made up a tag |
+| `Renderer has no component for "weather"` | Pass `Renderer` the same `components` list |
+| `Nothing handled a "button_click" action` | Pass `onAction` |
+
+If you wrap `Renderer` and handle only some actions, pass the rest to `unhandledAction` to keep the last warning.
 
 ---
 
@@ -145,9 +160,9 @@ Disable it:
 
 ## Prose Rendering
 
-By default, prose nodes are rendered with the built-in `SimpleMarkdown` component which handles **bold**, *italic*, `inline code`, [links](url), headings (h1-h3), unordered lists, and paragraph breaks — no external dependencies required.
+By default, prose nodes are rendered with the built-in `SimpleMarkdown` component which handles **bold**, *italic*, `inline code`, [links](url), headings (h1-h3), lists, fenced code blocks, tables, quotes, and paragraph breaks — no external dependencies required.
 
-For full GFM support, override with `renderProse`:
+Nested lists show as one level, and code has no syntax colours. For those, or full GFM support, override with `renderProse`:
 
 ```tsx
 import ReactMarkdown from 'react-markdown'

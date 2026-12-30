@@ -2,6 +2,7 @@ import type { ASTNode, ParseMeta } from '@mdocui/core'
 import { createRegistry, StreamingParser } from '@mdocui/core'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MdocComponent } from './component'
+import { warnOnce } from './warn'
 
 export interface UseRendererOptions {
 	/** Your components, from component(), so their tags are recognized. */
@@ -90,7 +91,12 @@ export function useRenderer({
 
 	const push = useCallback(
 		(chunk: string) => {
-			if (doneRef.current) return
+			if (doneRef.current) {
+				if (chunk) {
+					warnOnce('push() after done() is ignored. Call reset() before each new reply.')
+				}
+				return
+			}
 			streamedTextRef.current = null
 			lastContentRef.current = null
 			if (!streamingRef.current) {
@@ -184,6 +190,16 @@ export function useRenderer({
 		streamingRef.current = false
 		setIsStreaming(false)
 	}, [])
+
+	useEffect(() => {
+		if (isStreaming) return
+		for (const { code, tagName } of meta.errors) {
+			if (code !== 'unknown_tag') continue
+			warnOnce(
+				`Unknown component "${tagName}" was left out. If it is yours, add it to the components you pass to useRenderer.`,
+			)
+		}
+	}, [isStreaming, meta])
 
 	useEffect(() => {
 		return () => {

@@ -65,7 +65,7 @@ function mdocMessageTemplate(): string {
 	return `'use client'
 
 import { useCallback, useRef } from 'react'
-import { Renderer, useRenderer } from '@mdocui/react'
+import { Renderer, unhandledAction, useRenderer } from '@mdocui/react'
 import type { ActionHandler } from '@mdocui/react'
 import { components } from '@/lib/mdoc-components'
 
@@ -128,7 +128,7 @@ export function MdocMessage({ chat, onAction, onSend, renderProse, classNames }:
         onSend(event.text)
         return
       }
-      onAction?.(event)
+      ;(onAction ?? unhandledAction)(event)
     },
     [onAction, onSend],
   )

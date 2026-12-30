@@ -1,4 +1,10 @@
-import { type ActionHandler, Renderer, type RendererProps, useRenderer } from '@mdocui/react'
+import {
+	type ActionHandler,
+	Renderer,
+	type RendererProps,
+	unhandledAction,
+	useRenderer,
+} from '@mdocui/react'
 import { type ChatStatus, isTextUIPart, type UIMessage } from 'ai'
 import { useEffect } from 'react'
 
@@ -44,7 +50,7 @@ export function MdocMessage({
 
 	const handleAction: ActionHandler = (event) => {
 		if (event.type === 'send' && sendMessage) sendMessage({ text: event.text })
-		else onAction?.(event)
+		else (onAction ?? unhandledAction)(event)
 	}
 
 	return (
