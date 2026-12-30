@@ -90,7 +90,15 @@ export class ComponentRegistry {
 			return { valid: false, errors: [`Unknown component: ${tagName}`] }
 		}
 
-		const result = def.props.safeParse(props)
+		let result = def.props.safeParse(props)
+		if (!result.success) {
+			// The parser leaves owner={"id": 1} as text, since it can't tell an object from code
+			const objects = parseObjects(props, result.error.issues)
+			if (objects) {
+				const retry = def.props.safeParse({ ...props, ...objects })
+				if (retry.success) result = retry
+			}
+		}
 		if (result.success) {
 			return { valid: true, errors: [], props: result.data as Record<string, unknown> }
 		}
@@ -102,4 +110,23 @@ export class ComponentRegistry {
 		// In coerce mode the errors are still reported, with the raw props to render with
 		return this.coerce ? { valid: false, errors, props } : { valid: false, errors }
 	}
+}
+
+/** The props that failed and hold a JSON object as text, parsed. */
+function parseObjects(
+	props: Record<string, unknown>,
+	issues: readonly { path: PropertyKey[] }[],
+): Record<string, unknown> | null {
+	const parsed: Record<string, unknown> = {}
+	for (const { path } of issues) {
+		const key = String(path[0])
+		const value = props[key]
+		if (typeof value !== 'string' || !value.startsWith('{')) continue
+		try {
+			parsed[key] = JSON.parse(value)
+		} catch {
+			// Not JSON: the schema's own error says what is wrong
+		}
+	}
+	return Object.keys(parsed).length > 0 ? parsed : null
 }

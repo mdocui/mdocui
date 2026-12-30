@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
+import { parseAttributes } from '../src/attributes'
 import { createRegistry } from '../src/create-registry'
 import {
 	allDefinitions,
@@ -206,6 +207,29 @@ describe('Coercion in built-in definitions', () => {
 		expect(r2.valid).toBe(true)
 		expect(r2.props?.width).toBe(300)
 		expect(r2.props?.height).toBe(200)
+	})
+})
+
+describe('object props', () => {
+	const reg = createRegistry([
+		defineComponent({
+			name: 'order',
+			description: 'Order',
+			props: z.object({ owner: z.object({ id: z.number() }), note: z.string().optional() }),
+			children: 'none',
+		}),
+	])
+
+	it('reads an object written as an attribute, and leaves text alone', () => {
+		const attrs = parseAttributes('owner={"id": 7} note={"a":1}')
+		expect(reg.validate('order', attrs).props).toEqual({ owner: { id: 7 }, note: '{"a":1}' })
+		const code = parseAttributes('code={"a":1}')
+		expect(reg.validate('code-block', code).props).toEqual({ code: '{"a":1}' })
+	})
+
+	it('still reports an object that does not fit', () => {
+		for (const text of ['owner={"id":"x"}', 'owner={nope}'])
+			expect(reg.validate('order', parseAttributes(text)).valid).toBe(false)
 	})
 })
 

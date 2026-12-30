@@ -222,7 +222,7 @@ All 24 are always available. `createRegistry()` from `@mdocui/core` returns them
 | Callout | `callout` | Alert / notice block. Props: `type`, `title?`. Accepts body content. |
 | Badge | `badge` | Inline label. Props: `label`, `variant?` |
 | Image | `image` | Inline image. Props: `src`, `alt`, `width?`, `height?` |
-| CodeBlock | `code-block` | Syntax-highlighted code. Props: `language?`, `title?`, `code` |
+| CodeBlock | `code-block` | Code with an optional title. Props: `language?`, `title?`, `code` |
 | Link | `link` | Action link. Props: `action`, `label`, `url?` |
 
 ---

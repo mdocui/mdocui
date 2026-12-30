@@ -12,7 +12,14 @@ export function generatePrompt(registry: ComponentRegistry, options?: PromptOpti
 
 	sections.push('You respond in mdocUI format.', '')
 
-	if (!compact) {
+	if (compact) {
+		sections.push(
+			'Write markdown with these component tags. Never wrap tags in code fences.',
+			'Self-closing: {% tagname attr="value" count=3 list=["a","b"] /%}',
+			'With body: {% tagname attr="value" %} content {% /tagname %}',
+			'',
+		)
+	} else {
 		sections.push(
 			'Write natural markdown prose. Embed UI components using Markdoc tag syntax.',
 			'',
@@ -79,7 +86,7 @@ export function generatePrompt(registry: ComponentRegistry, options?: PromptOpti
 			'',
 			'Button groups:',
 			'{% button action="send" label="Show the details for Q4" /%}',
-			'{% button action="send" label="Export" variant="secondary" /%}',
+			'{% button action="send" label="Export the Q4 results as a table" variant="secondary" /%}',
 			'',
 			'Forms with inputs:',
 			'{% form name="contact" %}',
@@ -156,8 +163,22 @@ function resolveType(def: ZodDef): string {
 
 	if (type === 'array') {
 		const inner = def.element?._def
-		if (inner) return `${resolveType(inner)}[]`
-		return 'array'
+		if (!inner) return 'array'
+		const item = resolveType(inner)
+		return item.includes(' | ') && !item.startsWith('{') ? `(${item})[]` : `${item}[]`
+	}
+
+	// Keys are quoted because values are written as JSON
+	if (type === 'object') {
+		const fields = Object.entries(def.shape as Record<string, ZodField>).map(
+			([key, field]) =>
+				`"${key}"${field.isOptional() ? '?' : ''}: ${resolveType(field._def) || 'any'}`,
+		)
+		return `{${fields.join(', ')}}`
+	}
+	if (type === 'record') return `{[key]: ${resolveType(def.valueType?._def ?? {}) || 'any'}}`
+	if (type === 'literal') {
+		return (def.values as unknown[]).map((value) => JSON.stringify(value)).join(' | ')
 	}
 
 	if (type === 'string') return 'string'

@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
+import { createRegistry } from '../src/create-registry'
 import { allDefinitions, defaultGroups } from '../src/definitions'
 import { generatePrompt } from '../src/prompt'
 import { ComponentRegistry, defineComponent } from '../src/registry'
@@ -100,6 +101,36 @@ describe('generatePrompt', () => {
 		expect(prompt).toContain('{% input')
 		expect(prompt).toContain('Text input field')
 		expect(prompt).toContain('minLength')
+	})
+
+	it('shows the tag syntax in every verbosity', () => {
+		for (const verbosity of ['minimal', 'default'] as const) {
+			const prompt = generatePrompt(createRegistry(), { verbosity })
+			expect(prompt).toMatch(/Self-closing: {% .* \/%}/)
+			expect(prompt).toMatch(/With body: +{% tagname/)
+			expect(prompt).toContain('{% /tagname %}')
+		}
+	})
+
+	it('describes objects, so the model knows their fields', () => {
+		const registry = new ComponentRegistry().register(
+			defineComponent({
+				name: 'cart',
+				description: 'Cart',
+				props: z.object({
+					items: z.array(z.object({ name: z.string(), price: z.number().optional() })),
+					sizes: z.array(z.enum(['S', 'M'])),
+					kind: z.literal('gift'),
+					totals: z.record(z.string(), z.number()),
+				}),
+				children: 'none',
+			}),
+		)
+		const prompt = generatePrompt(registry)
+		expect(prompt).toContain('items — {"name": string, "price"?: number}[]:')
+		expect(prompt).toContain('sizes — ("S" | "M")[]:')
+		expect(prompt).toContain('kind — "gift":')
+		expect(prompt).toContain('totals — {[key]: number}:')
 	})
 
 	it('groups components by category', () => {

@@ -24,6 +24,9 @@ This release shows more of the markdown AI models write, and tells you when some
 
 ### Fixed
 - A code fence that a model puts around components by mistake no longer shows up as stray backticks.
+- `verbosity: 'minimal'` in `generatePrompt()` now includes the tag syntax. Without it, models answered in HTML or JSX and no components showed.
+- The prompt describes the fields of object props, such as `items — {"name": string, "price": number}[]`, instead of leaving them blank.
+- A prop whose schema is an object can be written as `owner={"id": 7}`.
 - Numbered lists keep their numbers when something sits between the steps, instead of starting again at 1.
 
 ## [0.11.0] - 2026-12-30

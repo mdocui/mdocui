@@ -65,7 +65,7 @@ The prompt merges two layers:
 - **Library layer** (auto): tag syntax, component signatures, composition rules
 - **App layer** (yours): preamble, rules, examples, groups
 
-The `verbosity` option controls prompt size: `minimal` (component signatures only) or `default` (syntax rules, descriptions and examples).
+The `verbosity` option controls prompt size: `minimal` (tag syntax and component signatures) or `default` (syntax rules, descriptions and examples).
 
 ### 3. Render with React
 
@@ -73,8 +73,9 @@ The `verbosity` option controls prompt size: `minimal` (component signatures onl
 import { Renderer, useRenderer } from '@mdocui/react'
 
 function Chat() {
-  const { nodes, isStreaming, push, done, meta } = useRenderer()
+  const { nodes, meta, isStreaming, push, done, reset } = useRenderer()
 
+  // Before each new reply: reset(). After done(), push() is ignored until you do
   // Feed LLM chunks: push(chunk)
   // When stream ends: done()
   // useRenderer automatically batches renders to at most one per frame (~60fps)
@@ -199,14 +200,14 @@ interface ComponentErrorEvent {
 - `tab`: tab panel (label)
 
 ### Interactive
-- `button`: action button (action, label, variant); disables after click
+- `button`: action button (action, label, variant, disabled); disables after click
 - `button-group`: button row (direction); children: button only
-- `input`: text field (name, label, placeholder, type)
-- `textarea`: multi-line input (name, label, placeholder, rows)
-- `select`: dropdown (name, label, options, placeholder)
-- `checkbox`: toggle (name, label, checked)
+- `input`: text field (name, label, placeholder, type: text|email|password|number|url|date, required, minLength, maxLength, pattern, min, max, step)
+- `textarea`: multi-line input (name, label, placeholder, rows, required, minLength, maxLength)
+- `select`: dropdown (name, label, options, placeholder, required)
+- `checkbox`: tick box (name, label, checked, required)
 - `toggle`: switch (name, label, checked)
-- `form`: form container (name); children: input, textarea, select, checkbox, toggle, button
+- `form`: form container (name, action); children: input, textarea, select, checkbox, toggle, button
 
 ### Data
 - `chart`: visualization (type: bar|line|pie|donut, labels, values, title)
@@ -296,28 +297,13 @@ export async function POST(req: Request) {
 
 ## Common Patterns
 
-### Grid whitespace fix
+### Line breaks between components
 
-The streaming parser emits whitespace prose nodes between component tags. Inside a `grid`, these take up grid cells and break layout. Fix by skipping whitespace-only prose:
+The renderers skip the line breaks between children of `tabs`, `form`, `button-group`, `grid` and `stack`, so no workaround is needed. Don't hide `[data-mdocui-prose]` inside a grid or stack with CSS: that also hides real text.
 
-```tsx
-renderProse={(text, key) => {
-  if (!text.trim()) return null
-  return (
-    <div key={key}>
-      <SimpleMarkdown content={text} dataKey={key} />
-    </div>
-  )
-}}
-```
+### Images
 
-Or via CSS as a fallback:
-
-```css
-[data-mdocui-grid] > div:has(> [data-mdocui-prose]:only-child) {
-  display: none !important;
-}
-```
+Models make up image URLs that don't exist, even when told not to. Give them real URLs from a tool or your data, and swap in your own `image` component if you need to check the URL or show a fallback.
 
 ### Product card layout (PLP/PDP)
 
@@ -375,15 +361,6 @@ Override with a full markdown renderer if you need syntax colours, images, or ne
 <Renderer
   renderProse={(text, key) => <ReactMarkdown key={key}>{text}</ReactMarkdown>}
 />
-```
-
-To skip rendering whitespace-only prose (fixes grid layout issues with whitespace nodes):
-
-```tsx
-renderProse={(text, key) => {
-  if (!text.trim()) return null
-  return <SimpleMarkdown content={text} dataKey={key} />
-}}
 ```
 
 ## Key Principles

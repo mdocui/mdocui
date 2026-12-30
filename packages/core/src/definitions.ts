@@ -301,7 +301,7 @@ export const image = defineComponent({
 
 export const codeBlock = defineComponent({
 	name: 'code-block',
-	description: 'Syntax-highlighted code block',
+	description: 'Code block with an optional title',
 	props: z.object({
 		language: z.string().optional().describe('Programming language'),
 		title: z.string().optional().describe('Code block title or filename'),
