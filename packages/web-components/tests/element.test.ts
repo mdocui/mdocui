@@ -720,6 +720,22 @@ describe('fields written without their slash', () => {
 	})
 })
 
+describe('date input', () => {
+	it('keeps its limits and submits the chosen date', () => {
+		const el = create()
+		const events: unknown[] = []
+		el.addEventListener('mdocui:action', (e) => events.push((e as CustomEvent).detail))
+		el.markup =
+			'{% form name="f" %}{% input name="day" type="date" min="2027-01-01" /%}{% button action="submit:f" label="Go" /%}{% /form %}'
+		const input = el.querySelector('input') as HTMLInputElement
+		expect(input.type).toBe('date')
+		expect(input.min).toBe('2027-01-01')
+		input.value = '2027-01-15'
+		el.querySelector('button')?.click()
+		expect(events).toMatchObject([{ type: 'form_submit', formState: { day: '2027-01-15' } }])
+	})
+})
+
 describe('code, tables and quotes in markdown', () => {
 	const markup =
 		'```js\n<b>\n```\n| **A** | B |\n|---|---|\n| `x` | y |\n\n> # Q\n> [l](javascript:x)\n\n3. c'

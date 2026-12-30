@@ -150,6 +150,10 @@ function resolveType(def: ZodDef): string {
 		return 'enum'
 	}
 
+	if (type === 'union') {
+		return (def.options as ZodField[]).map((option) => resolveType(option._def)).join(' | ')
+	}
+
 	if (type === 'array') {
 		const inner = def.element?._def
 		if (inner) return `${resolveType(inner)}[]`

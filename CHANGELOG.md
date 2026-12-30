@@ -16,6 +16,7 @@ This release shows more of the markdown AI models write, and tells you when some
 ### Added
 - Fenced code blocks, tables and quotes in a reply now show as code blocks, tables and quotes, in React and web components.
 - `@mdocui/react` warns in development when text arrives after `done()` without a `reset()`, when a component is missing from `useRenderer` or `Renderer`, and when a click or form submit has no `onAction`. Each warning shows once.
+- `{% input %}` accepts `type="date"` and shows the browser's date picker. `min` and `max` can be dates, such as `min="2027-01-31"`.
 - `unhandledAction` (`@mdocui/react`), for wrappers around `Renderer` that want the same warning. `<MdocMessage>` and the code from `mdocui init` use it.
 
 ### Removed
