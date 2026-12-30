@@ -22,7 +22,7 @@ function Chat() {
 
   // Feed chunks from your LLM stream
   async function onStream(reader: ReadableStreamDefaultReader<string>) {
-    reset()
+    reset() // before each new reply; after done(), push() is ignored until you do
     while (true) {
       const { value, done: streamDone } = await reader.read()
       if (streamDone) break
@@ -34,6 +34,7 @@ function Chat() {
   return (
     <Renderer
       nodes={nodes}
+      meta={meta}
       isStreaming={isStreaming}
       onAction={(event) => console.log('action:', event)}
     />
@@ -348,7 +349,7 @@ const { nodes } = useRenderer({ components })
 <Renderer nodes={nodes} components={components} />
 ```
 
-Keep the list at module level so it is the same array on every render.
+Keep the list at module level, outside your React component. A list created during render is new every time, so your components remount and users lose what they typed in them.
 
 To restyle a built-in, pass its name instead of a definition. All other built-ins still work:
 

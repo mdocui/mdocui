@@ -135,8 +135,9 @@ const systemPrompt = generatePrompt(registry, {
 import { Renderer, useRenderer } from '@mdocui/react'
 
 function Chat() {
-  const { nodes, isStreaming, push, done } = useRenderer()
+  const { nodes, meta, isStreaming, push, done, reset } = useRenderer()
 
+  // Call reset() before each new reply; after done(), push() is ignored until you do
   // Call push(chunk) as tokens arrive from LLM
   // Call done() when stream ends
   // useRenderer batches renders to at most one per frame (~60fps) automatically
@@ -144,6 +145,7 @@ function Chat() {
   return (
     <Renderer
       nodes={nodes}
+      meta={meta} // shows a placeholder while a component is still arriving
       isStreaming={isStreaming}
       onAction={(event) => {
         if (event.type === 'send') {
@@ -248,7 +250,7 @@ const { nodes } = useRenderer({ components })
 <Renderer nodes={nodes} components={components} />
 ```
 
-Keep the list at module level so it is the same array on every render.
+Keep the list at module level, outside your React component. A list created during render is new every time, so your components remount and users lose what they typed in them.
 
 ### Override built-in components
 
