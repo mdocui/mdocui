@@ -18,3 +18,12 @@ export function buttonEvent(
 		...(Object.keys(rest).length > 0 && { params: rest }),
 	}
 }
+
+/**
+ * An input's step. Number fields count in ones from `min` or the starting value,
+ * so with 2.5 the browser would refuse 3 and block the form.
+ */
+export function inputStep({ type, step, min, value }: Record<string, unknown>) {
+	if (step != null || type !== 'number') return step as number | undefined
+	return [min, value].every((v) => Number.isInteger(Number(v ?? 0))) ? undefined : 'any'
+}

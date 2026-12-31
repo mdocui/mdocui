@@ -108,7 +108,13 @@ export function codeBlock({ props, className }: PureArgs): VElement {
 		titleNode,
 		h(
 			'pre',
-			{ style: { margin: 0, padding: '12px', overflow: 'auto', fontSize: '13px' } },
+			{
+				// Safari scrolls with the keyboard only what can take focus
+				tabindex: 0,
+				role: 'group',
+				'aria-label': title || 'Code',
+				style: { margin: 0, padding: '12px', overflow: 'auto', fontSize: '13px' },
+			},
 			h('code', { 'data-language': props.language as string | undefined }, props.code as string),
 		),
 	)

@@ -407,3 +407,27 @@ describe('resolveProps', () => {
 		expect(createRegistry().resolveProps('mystery', { a: '1' })).toEqual({ a: '1' })
 	})
 })
+
+it('takes a starting value, or null for none', () => {
+	const reg = createRegistry()
+	for (const value of ['2027-01-01', 4, true, null]) {
+		expect(reg.validate('input', { name: 'a', value }).valid).toBe(true)
+	}
+})
+
+it('reads a list written inside quotes', () => {
+	const reg = createRegistry()
+	const select = { name: 's', options: '["S", "M"]', value: 'M' }
+	expect(reg.validate('select', select)).toMatchObject({
+		valid: true,
+		props: { options: ['S', 'M'], value: 'M' },
+	})
+	expect(reg.validate('table', { headers: '["A"]', rows: '[["1"]]' }).valid).toBe(true)
+	expect(reg.validate('select', { name: 's', options: '[S, M]' }).valid).toBe(false)
+	// Text stays text where the component wants text
+	expect(reg.validate('input', { name: 'a', value: '["S"]' }).props?.value).toBe('["S"]')
+})
+
+it('accepts a phone number field', () => {
+	expect(createRegistry().validate('input', { name: 'phone', type: 'tel' }).valid).toBe(true)
+})

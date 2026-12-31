@@ -21,7 +21,7 @@ import {
 	tab,
 	table,
 } from '@mdocui/core'
-import { append, renderVNode } from './dom'
+import { append, patch, renderVNode } from './dom'
 import type { InteractiveArgs } from './interactive'
 import * as interactive from './interactive'
 import { renderProse } from './prose'
@@ -84,6 +84,114 @@ function nextUid(): string {
 	return String(counter)
 }
 
+/** What is inside a built container, to change only what is new in it. */
+interface Body {
+	/** The component itself: its name and props, and the class names in use. */
+	head: string
+	components: RenderOptions['components']
+	signatures: string[]
+	kids: (Node | null)[]
+	/** The same nodes without the gaps, plus a placeholder. Tabs read it live. */
+	slot: Node[]
+}
+
+const bodies = new WeakMap<Node, Body>()
+
+function headOf(node: ComponentNode, opts: RenderOptions): string {
+	return JSON.stringify([node.name, node.props, opts.classNames])
+}
+
+// By content: pages often pass a new object with the same renderers in it
+function sameComponents(a: RenderOptions['components'] = {}, b: RenderOptions['components'] = {}) {
+	const names = Object.keys(a)
+	return names.length === Object.keys(b).length && names.every((name) => a[name] === b[name])
+}
+
+/** Fields, buttons and links: whatever is written inside them is not shown. */
+function takesNoBody(name: string): boolean {
+	return name in INTERACTIVE && name !== 'form' && name !== 'tabs'
+}
+
+function kidsOf(node: ComponentNode, opts: RenderOptions): ASTNode[] {
+	return (node.children ?? []).filter(
+		(child) => child.type !== 'prose' || !opts.skipsBlankText?.(node.name) || child.content.trim(),
+	)
+}
+
+function kidSignature(kid: ASTNode, opts: RenderOptions): string {
+	const pending = kid.type === 'component' && kid.open ? opts.pending?.tag : undefined
+	return `${pending ?? ''}:${JSON.stringify(kid)}`
+}
+
+function slotOf(node: ASTNode, kids: (Node | null)[], opts: RenderOptions): Node[] {
+	const slot = kids.filter((kid) => kid !== null)
+	if (opts.pending?.host === node) slot.push(createShimmer(opts.pending.tag))
+	return slot
+}
+
+/**
+ * Bring `old` up to date with `node`. A container that is still arriving is
+ * changed in place, so a form inside it keeps its text and focus. Returns `old`,
+ * or a new node when it has to be rebuilt.
+ */
+export function updateNode(
+	old: Node | null | undefined,
+	node: ASTNode,
+	opts: RenderOptions,
+): Node | null {
+	if (node.type === 'prose') {
+		const next = renderNode(node, opts)
+		const wasProse = old instanceof Element && old.hasAttribute('data-mdocui-prose')
+		return next && wasProse ? patch(old, next) : next
+	}
+	const body = old ? bodies.get(old) : undefined
+	if (
+		!old ||
+		!body ||
+		body.head !== headOf(node, opts) ||
+		!sameComponents(body.components, opts.components)
+	) {
+		return renderNode(node, opts)
+	}
+	if (!node.open) (old as Element).removeAttribute('data-open')
+	if (takesNoBody(node.name)) return old
+
+	const isTabs = node.name === 'tabs'
+	const parent = body.slot[0].parentNode
+	if (!isTabs && (!parent || body.slot.some((n) => n.parentNode !== parent))) {
+		return renderNode(node, opts)
+	}
+
+	const children = kidsOf(node, opts)
+	const signatures = children.map((kid) => kidSignature(kid, opts))
+	let same = 0
+	while (same < signatures.length && signatures[same] === body.signatures[same]) same++
+	const kids = children.map((kid, i) => {
+		if (i < same) return body.kids[i]
+		return i === same ? updateNode(body.kids[i], kid, opts) : renderNode(kid, opts)
+	})
+	const slot = slotOf(node, kids, opts)
+
+	if (isTabs) {
+		body.slot.splice(0, body.slot.length, ...slot)
+		old.dispatchEvent(new Event(interactive.PANELS_EVENT))
+	} else if (parent) {
+		const end = body.slot[body.slot.length - 1].nextSibling
+		const before = new Set(body.slot)
+		const after = new Set(slot)
+		for (const n of before) if (!after.has(n) && n.parentNode === parent) parent.removeChild(n)
+		for (const n of slot) if (!before.has(n)) parent.insertBefore(n, end)
+	}
+	remember(old, { ...body, signatures, kids, slot: isTabs ? body.slot : slot })
+	return old
+}
+
+/** An empty container has no place to add to, so it is rebuilt. */
+function remember(el: Node, body: Body): void {
+	if (body.slot.length > 0) bodies.set(el, body)
+	else bodies.delete(el)
+}
+
 export function renderNode(node: ASTNode, opts: RenderOptions): Node | null {
 	if (node.type === 'prose') {
 		return renderProse((node as ProseNode).content)
@@ -102,21 +210,11 @@ export function renderNode(node: ASTNode, opts: RenderOptions): Node | null {
 
 	// Children are rendered first so a component can place them wherever its
 	// description says, and so a failure inside one is caught with the parent.
-	let slot: Node[] | null = null
-	const kids = (component.children ?? []).filter(
-		(child) => child.type !== 'prose' || !opts.skipsBlankText?.(name) || child.content.trim(),
-	)
-	if (kids.length > 0) {
-		slot = []
-		kids.forEach((child) => {
-			const rendered = renderNode(child, opts)
-			if (rendered) (slot as Node[]).push(rendered)
-		})
-	}
-	if (opts.pending?.host === node) {
-		slot = slot ?? []
-		slot.push(createShimmer(opts.pending.tag))
-	}
+	const children = kidsOf(component, opts)
+	const kids = children.map((child) => renderNode(child, opts))
+	const nodes = slotOf(node, kids, opts)
+	const slot = nodes.length > 0 ? nodes : null
+	const signatures = children.map((child) => kidSignature(child, opts))
 
 	const args: InteractiveArgs = {
 		props,
@@ -129,7 +227,11 @@ export function renderNode(node: ASTNode, opts: RenderOptions): Node | null {
 
 	const build = (): Node | null => {
 		const custom = opts.components?.[name]
-		if (custom) return custom({ ...args, name, isOpen })
+		if (custom) {
+			const out = custom({ ...args, name, isOpen })
+			// A fragment is empty once inserted, so it could not be replaced later
+			return out?.nodeType === 11 ? wrap([out]) : out
+		}
 
 		const staticSpec = STATIC[name as keyof typeof STATIC]
 		if (staticSpec) {
@@ -142,7 +244,14 @@ export function renderNode(node: ASTNode, opts: RenderOptions): Node | null {
 	}
 
 	try {
-		return markOpen(build(), isOpen)
+		const el = markOpen(build(), isOpen)
+		if (el && !opts.components?.[name]) {
+			const { components } = opts
+			const body = { head: headOf(component, opts), components, signatures, kids, slot: nodes }
+			if (takesNoBody(name)) bodies.set(el, body)
+			else if (name !== 'form') remember(el, body)
+		}
+		return el
 	} catch (error) {
 		// One broken component must not take the rest of the message with it.
 		opts.onError?.(name, error as Error, props)
@@ -156,9 +265,10 @@ function markOpen(node: Node | null, isOpen: boolean): Node | null {
 }
 
 function wrap(nodes: Node[]): Node {
-	const frag = document.createDocumentFragment()
-	for (const n of nodes) frag.appendChild(n)
-	return frag
+	const el = document.createElement('div')
+	el.style.display = 'contents'
+	for (const n of nodes) el.appendChild(n)
+	return el
 }
 
 /** Render one grouped item: a single node, or a row of buttons. */

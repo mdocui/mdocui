@@ -336,3 +336,13 @@ describe('SimpleMarkdown', () => {
 		})
 	})
 })
+
+it('lets the keyboard reach code and tables that scroll', () => {
+	const { container } = render(
+		<SimpleMarkdown content={'```\nx\n```\n\n| A |\n| - |\n| 1 |'} dataKey="k" />,
+	)
+	const names = [...container.querySelectorAll('[tabindex="0"]')].map((n) =>
+		n.getAttribute('aria-label'),
+	)
+	expect(names).toEqual(['Code', 'Table'])
+})

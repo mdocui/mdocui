@@ -10,7 +10,7 @@ import {
 } from '@mdocui/core'
 import { clear, patch } from './dom'
 import { releaseStreamDisabled } from './interactive'
-import { type CustomRenderer, renderItem } from './render'
+import { type CustomRenderer, renderItem, updateNode } from './render'
 import { createShimmer } from './shimmer'
 
 export const ACTION_EVENT = 'mdocui:action'
@@ -28,9 +28,8 @@ const Base = typeof HTMLElement === 'undefined' ? (class {} as typeof HTMLElemen
 /**
  * Renders mdocUI markup into light DOM, so page CSS reaches the components.
  *
- * Only the tail is re-rendered while streaming. Growing prose is patched in
- * place; a component still arriving is rebuilt, so its handlers see its latest
- * content.
+ * Only the tail is re-rendered while streaming. Growing prose and containers
+ * are changed in place; other components are rebuilt.
  */
 export class MdocUIElement extends Base {
 	private parser: StreamingParser | null = null
@@ -39,8 +38,8 @@ export class MdocUIElement extends Base {
 	// A count, not the array. getNodes() hands back the parser's own array, so
 	// keeping a reference would mean comparing it to itself.
 	private renderedCount = 0
-	// Lets us skip rebuilding the tail when it hasn't actually changed.
-	private lastSignature = ''
+	// What each item looked like when it was built, to leave unchanged ones alone.
+	private signatures: string[] = []
 	private shimmer: HTMLElement | null = null
 	private streaming = false
 	// True when the placeholder is drawn inside an open component, not at the end.
@@ -111,7 +110,7 @@ export class MdocUIElement extends Base {
 	reset(): void {
 		this.parser = null
 		this.renderedCount = 0
-		this.lastSignature = ''
+		this.signatures = []
 		this.rendered = []
 		this.streaming = false
 		this.shimmer = null
@@ -162,30 +161,36 @@ export class MdocUIElement extends Base {
 			components: this.components,
 		}
 
-		// Dropping a stray code fence can merge the last items into one
-		if (next.length < this.renderedCount) {
-			this.renderedCount = Math.max(next.length - 1, 0)
-			for (const el of this.rendered.splice(this.renderedCount)) el?.parentNode?.removeChild(el)
-			const last = next[this.renderedCount - 1]
-			this.lastSignature = last ? signatureOf(last, pending?.tag) : ''
-		}
+		// Only the last item can hold the tag that is arriving
+		const signature = (i: number) =>
+			signatureOf(next[i], i === next.length - 1 ? pending?.tag : undefined)
+
+		// Usually only the last item changes. Dropping a stray code fence can change
+		// more: keep what is the same, and rebuild what follows the first change.
+		let same = Math.min(this.renderedCount, next.length)
+		while (same > 0 && signature(same - 1) !== this.signatures[same - 1]) same--
+		this.renderedCount = Math.min(this.renderedCount, next.length, same + 1)
+		for (const el of this.rendered.splice(this.renderedCount)) el?.parentNode?.removeChild(el)
 
 		// The old tail may have grown. Once it stops changing, leave it be.
 		const lastIndex = this.renderedCount - 1
-		if (lastIndex >= 0 && next[lastIndex]) {
-			const signature = signatureOf(next[lastIndex], pending?.tag)
-			if (signature !== this.lastSignature) {
-				this.replaceAt(lastIndex, renderItem(next[lastIndex], opts), isComponent(next[lastIndex]))
+		if (lastIndex >= 0 && signature(lastIndex) !== this.signatures[lastIndex]) {
+			const item = next[lastIndex]
+			if (item.type === 'node' && item.node.type !== 'prose') {
+				this.replaceAt(lastIndex, updateNode(this.rendered[lastIndex], item.node, opts), true)
+			} else {
+				this.replaceAt(lastIndex, renderItem(item, opts), false)
 			}
+			this.signatures[lastIndex] = signature(lastIndex)
 		}
 
 		for (let i = this.renderedCount; i < next.length; i++) {
 			const el = renderItem(next[i], opts)
 			this.rendered[i] = el
+			this.signatures[i] = signature(i)
 			if (el) this.appendChild(el)
 		}
 		this.renderedCount = next.length
-		this.lastSignature = next.length > 0 ? signatureOf(next[next.length - 1], pending?.tag) : ''
 
 		this.syncShimmer()
 
@@ -229,7 +234,12 @@ export class MdocUIElement extends Base {
 
 	private replaceAt(index: number, replacement: Node | null, swap: boolean): void {
 		const old = this.rendered[index]
-		if (!replacement) return
+		if (replacement === old) return
+		if (!replacement) {
+			old?.parentNode?.removeChild(old)
+			this.rendered[index] = null
+			return
+		}
 		if (old?.parentNode === this) {
 			// Patch prose so text selection survives. Swap components: patching keeps
 			// the first build's event handlers, which close over its old content.
@@ -244,10 +254,6 @@ export class MdocUIElement extends Base {
 		this.appendChild(replacement)
 		this.rendered[index] = replacement
 	}
-}
-
-function isComponent(item: GroupedItem): boolean {
-	return item.type !== 'button-row' && item.node.type !== 'prose'
 }
 
 /** The deepest component still open at the end of the stream. */

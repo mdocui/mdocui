@@ -30,6 +30,10 @@ export class Tokenizer {
 	// after it, which has not arrived yet. `{%` and `%}` are two characters, and
 	// a chunk boundary can fall between them.
 	private pending = ''
+	// Open [ and { in the tag being read: a } that closes one is part of a value
+	private depth = 0
+	// The tag so far ends in a > or } that models write instead of %}
+	private wrongEnd = false
 
 	getState(): TokenizerState {
 		return this.state
@@ -61,7 +65,7 @@ export class Tokenizer {
 					this.pending = char
 					break
 				}
-				if (this.state === TokenizerState.IN_TAG && char === '%') {
+				if (this.state === TokenizerState.IN_TAG && (char === '%' || char === '{')) {
 					this.pending = char
 					break
 				}
@@ -80,7 +84,14 @@ export class Tokenizer {
 					break
 
 				case TokenizerState.IN_TAG:
+					if (this.wrongEnd && (char === '\n' || (char === '{' && next === '%'))) {
+						this.emitTag()
+						this.state = TokenizerState.IN_PROSE
+						i--
+						break
+					}
 					this.buffer += char
+					if (/\S/.test(char)) this.wrongEnd = this.depth === 0 && (char === '>' || char === '}')
 					// A backtick only quotes as a value, code=`...`
 					if (char === '"' || char === "'" || (char === '`' && this.buffer.at(-2) === '=')) {
 						this.stringChar = char
@@ -91,6 +102,10 @@ export class Tokenizer {
 						i++
 						this.emitTag()
 						this.state = TokenizerState.IN_PROSE
+					} else if (char === '[' || char === '{') {
+						this.depth++
+					} else if ((char === ']' || char === '}') && this.depth > 0) {
+						this.depth--
 					}
 					break
 
@@ -128,7 +143,10 @@ export class Tokenizer {
 			this.pending = ''
 		}
 
-		if (this.state === TokenizerState.IN_TAG || this.state === TokenizerState.IN_STRING) {
+		if (this.wrongEnd) {
+			this.emitTag()
+			this.state = TokenizerState.IN_PROSE
+		} else if (this.state === TokenizerState.IN_TAG || this.state === TokenizerState.IN_STRING) {
 			this.proseBuffer += this.buffer
 			this.buffer = ''
 			this.state = TokenizerState.IN_PROSE
@@ -146,6 +164,8 @@ export class Tokenizer {
 		this.escaped = false
 		this.tokens = []
 		this.pending = ''
+		this.depth = 0
+		this.wrongEnd = false
 	}
 
 	private flushProse(): void {
@@ -158,8 +178,14 @@ export class Tokenizer {
 	private emitTag(): void {
 		const raw = this.buffer
 		this.buffer = ''
+		this.depth = 0
+		this.wrongEnd = false
 
-		const inner = raw.slice(2, -2).trim()
+		const inner = raw
+			.slice(2)
+			.trimEnd()
+			.replace(/%?[>}]$/, '')
+			.trim()
 		if (inner.length === 0) return
 
 		if (inner.startsWith('/')) {

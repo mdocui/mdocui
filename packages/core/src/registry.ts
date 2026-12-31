@@ -93,10 +93,11 @@ export class ComponentRegistry {
 		let input = props
 		let result = def.props.safeParse(input)
 		if (!result.success) {
-			// The parser leaves owner={"id": 1} as text, since it can't tell an object from code
-			const objects = parseObjects(props, result.error.issues)
-			if (objects) {
-				input = { ...props, ...objects }
+			// The parser leaves owner={"id": 1} as text, since it can't tell an object from code.
+			// Models also put lists in quotes: options='["S", "M"]'.
+			const parsed = parseJsonProps(props, result.error.issues)
+			if (parsed) {
+				input = { ...props, ...parsed }
 				result = def.props.safeParse(input)
 			}
 		}
@@ -113,20 +114,20 @@ export class ComponentRegistry {
 	}
 }
 
-/** The props that should be an object and hold one as JSON text, parsed. */
-function parseObjects(
+/** The props that should be an object or a list and hold one as JSON text, parsed. */
+function parseJsonProps(
 	props: Record<string, unknown>,
 	issues: readonly z.ZodIssue[],
 ): Record<string, unknown> | null {
 	const parsed: Record<string, unknown> = {}
 	for (const issue of issues) {
-		const wantsObject =
+		const wantsJson =
 			issue.code === 'invalid_union' ||
-			(issue.code === 'invalid_type' && /^(object|record)$/.test(issue.expected))
-		if (!wantsObject) continue
+			(issue.code === 'invalid_type' && /^(object|record|array)$/.test(issue.expected))
+		if (!wantsJson) continue
 		const key = String(issue.path[0])
 		const value = props[key]
-		if (typeof value !== 'string' || !value.startsWith('{')) continue
+		if (typeof value !== 'string' || !/^\s*[[{]/.test(value)) continue
 		try {
 			parsed[key] = JSON.parse(value)
 		} catch {
