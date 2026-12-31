@@ -1,4 +1,13 @@
-import { type InlineToken, parseBlocks, parseInline, sanitizeHref } from '@mdocui/core'
+import {
+	codeBlock,
+	type InlineToken,
+	type ProseBlock,
+	parseBlocks,
+	parseInline,
+	sanitizeHref,
+	table,
+} from '@mdocui/core'
+import { append, renderVNode } from './dom'
 
 function inlineNode(token: InlineToken): Node {
 	const text = document.createTextNode(token.content)
@@ -66,7 +75,11 @@ export function renderProse(content: string): HTMLElement {
 
 	const wrapper = document.createElement('div')
 	wrapper.setAttribute('data-mdocui-prose', 'true')
+	fillBlocks(wrapper, blocks)
+	return wrapper
+}
 
+function fillBlocks(wrapper: HTMLElement, blocks: ProseBlock[]): void {
 	for (const block of blocks) {
 		switch (block.type) {
 			case 'heading': {
@@ -78,6 +91,7 @@ export function renderProse(content: string): HTMLElement {
 			case 'ulist':
 			case 'olist': {
 				const list = document.createElement(block.type === 'ulist' ? 'ul' : 'ol')
+				if (block.start !== undefined) list.setAttribute('start', String(block.start))
 				list.style.margin = '0.25em 0'
 				list.style.paddingLeft = '1.5em'
 				for (const item of block.items ?? []) {
@@ -86,6 +100,34 @@ export function renderProse(content: string): HTMLElement {
 					list.appendChild(li)
 				}
 				wrapper.appendChild(list)
+				break
+			}
+			case 'code':
+				append(
+					wrapper,
+					renderVNode(
+						codeBlock({ props: { code: block.content, language: block.language } }),
+						null,
+					),
+				)
+				break
+			case 'table': {
+				const scroll = document.createElement('div')
+				scroll.style.margin = '0.25em 0'
+				scroll.style.overflowX = 'auto'
+				const cells = (cell: string) => parseInline(cell).map(inlineNode)
+				append(scroll, renderVNode(table({ props: { ...block } }), null, cells))
+				wrapper.appendChild(scroll)
+				break
+			}
+			case 'quote': {
+				const el = document.createElement('blockquote')
+				el.style.margin = '0.25em 0'
+				el.style.paddingLeft = '1em'
+				el.style.borderLeft = '3px solid currentColor'
+				el.style.opacity = '0.8'
+				fillBlocks(el, parseBlocks(block.content ?? ''))
+				wrapper.appendChild(el)
 				break
 			}
 			default: {
@@ -102,6 +144,4 @@ export function renderProse(content: string): HTMLElement {
 			}
 		}
 	}
-
-	return wrapper
 }

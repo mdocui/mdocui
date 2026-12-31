@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
+import { parseAttributes } from '../src/attributes'
 import { createRegistry } from '../src/create-registry'
 import {
 	allDefinitions,
@@ -13,6 +14,7 @@ import {
 	table,
 	tabs,
 } from '../src/definitions'
+import { generatePrompt } from '../src/prompt'
 import { ComponentRegistry, defineComponent, type PropsOf } from '../src/registry'
 
 const buttonDef = defineComponent({
@@ -205,6 +207,57 @@ describe('Coercion in built-in definitions', () => {
 		expect(r2.valid).toBe(true)
 		expect(r2.props?.width).toBe(300)
 		expect(r2.props?.height).toBe(200)
+	})
+})
+
+describe('object props', () => {
+	const reg = createRegistry([
+		defineComponent({
+			name: 'order',
+			description: 'Order',
+			props: z.object({ owner: z.object({ id: z.number() }), note: z.string().optional() }),
+			children: 'none',
+		}),
+	])
+
+	it('reads an object written as an attribute, and leaves text alone', () => {
+		const attrs = parseAttributes('owner={"id": 7} note={"a":1}')
+		expect(reg.validate('order', attrs).props).toEqual({ owner: { id: 7 }, note: '{"a":1}' })
+		const code = parseAttributes('code={"a":1}')
+		expect(reg.validate('code-block', code).props).toEqual({ code: '{"a":1}' })
+	})
+
+	it.each([
+		['the field that is wrong', 'owner={"id":"x"}', /^owner\.id: /],
+		['only the other prop', 'owner={"id":7} note=5', /^note: /],
+		['text that is not JSON', 'owner={nope}', /^owner: .*expected object/],
+	])('reports %s', (_, text, message) => {
+		const { valid, errors } = reg.validate('order', parseAttributes(text))
+		expect(valid).toBe(false)
+		expect(errors).toEqual([expect.stringMatching(message)])
+	})
+
+	it('keeps the object when another prop is wrong', () => {
+		const attrs = parseAttributes('owner={"id":7} note=5')
+		expect(reg.validate('order', attrs).props).toEqual({ owner: { id: 7 }, note: 5 })
+	})
+})
+
+describe('input min and max', () => {
+	const reg = createRegistry()
+	const bounds = (min: unknown) => reg.validate('input', { name: 'd', type: 'date', min })
+
+	it('accepts numbers and dates, and shows both in the prompt', () => {
+		expect(bounds('5').props?.min).toBe(5)
+		expect(bounds('2027-01-31').props?.min).toBe('2027-01-31')
+		expect(generatePrompt(reg)).toContain('min — number | string: Minimum number, or date')
+	})
+
+	it('explains what it expects for anything else', () => {
+		for (const min of ['tomorrow', '2027-02-30', ['a'], '', false])
+			expect(bounds(min).errors).toEqual([
+				'min: Invalid input: expected a number, or a date like 2027-01-31',
+			])
 	})
 })
 

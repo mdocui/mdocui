@@ -9,6 +9,8 @@ import { defaultComponents } from './defaults'
 import { MdocUIErrorBoundary } from './error-boundary'
 import { SimpleMarkdown } from './prose'
 import { ComponentShimmer } from './shimmer'
+import { replyIds } from './use-renderer'
+import { unhandledAction, warnOnce } from './warn'
 
 export interface RendererProps {
 	nodes: ASTNode[]
@@ -33,7 +35,7 @@ const warnedNodes = new WeakSet<ASTNode>()
 export function Renderer({
 	nodes,
 	components,
-	onAction = noop,
+	onAction = unhandledAction,
 	onError,
 	isStreaming = false,
 	meta,
@@ -101,7 +103,12 @@ export function Renderer({
 
 	return (
 		<MdocUIProvider value={ctx}>
-			<div data-mdocui style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+			<div
+				// A new reply must not take over a submitted form or an open tab from the last one
+				key={replyIds.get(nodes) ?? 0}
+				data-mdocui
+				style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}
+			>
 				{grouped.map((item, idx) => {
 					if (item.type === 'button-row') {
 						return (
@@ -176,7 +183,12 @@ function renderComponentNode(
 	pending?: Pending,
 ): React.ReactNode {
 	const Component = ctx.components[node.name]
-	if (!Component) return null
+	if (!Component) {
+		warnOnce(
+			`Renderer has no component for "${node.name}". Pass it the same components list as useRenderer.`,
+		)
+		return null
+	}
 
 	if (node.open && ctx.registry.whileOpen(node.name) === 'complete') {
 		if (ctx.renderPendingComponent === null) return null
@@ -244,7 +256,5 @@ function renderComponentNode(
 		</div>
 	)
 }
-
-function noop() {}
 
 const defaultRegistry = createRegistry()

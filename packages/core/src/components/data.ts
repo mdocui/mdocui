@@ -336,10 +336,10 @@ export function progress({ props, className }: PureArgs): VElement {
 				'data-mdocui-progress-track': true,
 				style: styleUnless(className, {
 					height: '8px',
-					background: 'currentColor',
+					// Not opacity, which would fade the bar inside it too
+					background: 'color-mix(in srgb, currentColor 15%, transparent)',
 					borderRadius: '4px',
 					overflow: 'hidden',
-					opacity: 0.1,
 				}),
 			},
 			h('div', {

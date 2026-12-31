@@ -2,10 +2,7 @@
 
 ## Supported Versions
 
-| Version | Supported |
-|---------|-----------|
-| 0.6.x   | :white_check_mark: |
-| < 0.6   | :x: |
+The latest release gets security fixes. Please update to it before reporting a problem.
 
 ## Reporting a Vulnerability
 

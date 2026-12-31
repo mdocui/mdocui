@@ -1,6 +1,7 @@
-import type { InlineToken } from '@mdocui/core'
-import { parseBlocks, parseInline, sanitizeHref } from '@mdocui/core'
+import type { InlineToken, ProseBlock } from '@mdocui/core'
+import { codeBlock, parseBlocks, parseInline, sanitizeHref, table } from '@mdocui/core'
 import { createElement } from 'react'
+import { renderVNode } from './render-vnode'
 
 /**
  * Lightweight built-in markdown renderer for prose nodes.
@@ -72,62 +73,101 @@ export function SimpleMarkdown({ content, dataKey }: SimpleMarkdownProps): React
 	return createElement(
 		'div',
 		{ key: dataKey, 'data-mdocui-prose': true },
-		blocks.map((block, idx) => {
-			const blockKey = `${dataKey}-b${idx}`
-
-			switch (block.type) {
-				case 'heading': {
-					const tag = `h${block.level ?? 1}` as 'h1' | 'h2' | 'h3'
-					const inlineTokens = parseInline(block.content ?? '')
-					return createElement(tag, { key: blockKey }, ...renderInline(inlineTokens, blockKey))
-				}
-
-				case 'ulist': {
-					return createElement(
-						'ul',
-						{ key: blockKey, style: { margin: '0.25em 0', paddingLeft: '1.5em' } },
-						(block.items ?? []).map((item, li) => {
-							const liKey = `${blockKey}-li${li}`
-							const inlineTokens = parseInline(item)
-							return createElement('li', { key: liKey }, ...renderInline(inlineTokens, liKey))
-						}),
-					)
-				}
-
-				case 'olist': {
-					return createElement(
-						'ol',
-						{ key: blockKey, style: { margin: '0.25em 0', paddingLeft: '1.5em' } },
-						(block.items ?? []).map((item, li) => {
-							const liKey = `${blockKey}-li${li}`
-							const inlineTokens = parseInline(item)
-							return createElement('li', { key: liKey }, ...renderInline(inlineTokens, liKey))
-						}),
-					)
-				}
-
-				default: {
-					const text = block.content ?? ''
-					if (text.includes('\n')) {
-						const sublines = text.split('\n')
-						const children: React.ReactNode[] = []
-						sublines.forEach((line, si) => {
-							const lineTokens = parseInline(line)
-							children.push(...renderInline(lineTokens, `${blockKey}-l${si}`))
-							if (si < sublines.length - 1) {
-								children.push(createElement('br', { key: `${blockKey}-br${si}` }))
-							}
-						})
-						return createElement('p', { key: blockKey, style: { margin: '0.25em 0' } }, ...children)
-					}
-					const inlineTokens = parseInline(text)
-					return createElement(
-						'p',
-						{ key: blockKey, style: { margin: '0.25em 0' } },
-						...renderInline(inlineTokens, blockKey),
-					)
-				}
-			}
-		}),
+		renderBlocks(blocks, dataKey),
 	)
+}
+
+function renderBlocks(blocks: ProseBlock[], keyPrefix: string): React.ReactNode[] {
+	return blocks.map((block, idx) => {
+		const blockKey = `${keyPrefix}-b${idx}`
+
+		switch (block.type) {
+			case 'heading': {
+				const tag = `h${block.level ?? 1}` as 'h1' | 'h2' | 'h3'
+				const inlineTokens = parseInline(block.content ?? '')
+				return createElement(tag, { key: blockKey }, ...renderInline(inlineTokens, blockKey))
+			}
+
+			case 'ulist': {
+				return createElement(
+					'ul',
+					{ key: blockKey, style: { margin: '0.25em 0', paddingLeft: '1.5em' } },
+					(block.items ?? []).map((item, li) => {
+						const liKey = `${blockKey}-li${li}`
+						const inlineTokens = parseInline(item)
+						return createElement('li', { key: liKey }, ...renderInline(inlineTokens, liKey))
+					}),
+				)
+			}
+
+			case 'olist': {
+				return createElement(
+					'ol',
+					{
+						key: blockKey,
+						start: block.start,
+						style: { margin: '0.25em 0', paddingLeft: '1.5em' },
+					},
+					(block.items ?? []).map((item, li) => {
+						const liKey = `${blockKey}-li${li}`
+						const inlineTokens = parseInline(item)
+						return createElement('li', { key: liKey }, ...renderInline(inlineTokens, liKey))
+					}),
+				)
+			}
+
+			case 'code':
+				return renderVNode(
+					codeBlock({ props: { code: block.content, language: block.language } }),
+					null,
+					blockKey,
+				)
+
+			case 'table':
+				return createElement(
+					'div',
+					{ key: blockKey, style: { margin: '0.25em 0', overflowX: 'auto' } },
+					renderVNode(table({ props: { ...block } }), null, blockKey, (cell, key) =>
+						renderInline(parseInline(cell), key),
+					),
+				)
+
+			case 'quote':
+				return createElement(
+					'blockquote',
+					{
+						key: blockKey,
+						style: {
+							margin: '0.25em 0',
+							paddingLeft: '1em',
+							borderLeft: '3px solid currentColor',
+							opacity: 0.8,
+						},
+					},
+					renderBlocks(parseBlocks(block.content ?? ''), blockKey),
+				)
+
+			default: {
+				const text = block.content ?? ''
+				if (text.includes('\n')) {
+					const sublines = text.split('\n')
+					const children: React.ReactNode[] = []
+					sublines.forEach((line, si) => {
+						const lineTokens = parseInline(line)
+						children.push(...renderInline(lineTokens, `${blockKey}-l${si}`))
+						if (si < sublines.length - 1) {
+							children.push(createElement('br', { key: `${blockKey}-br${si}` }))
+						}
+					})
+					return createElement('p', { key: blockKey, style: { margin: '0.25em 0' } }, ...children)
+				}
+				const inlineTokens = parseInline(text)
+				return createElement(
+					'p',
+					{ key: blockKey, style: { margin: '0.25em 0' } },
+					...renderInline(inlineTokens, blockKey),
+				)
+			}
+		}
+	})
 }

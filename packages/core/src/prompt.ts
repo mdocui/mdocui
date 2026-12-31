@@ -12,7 +12,14 @@ export function generatePrompt(registry: ComponentRegistry, options?: PromptOpti
 
 	sections.push('You respond in mdocUI format.', '')
 
-	if (!compact) {
+	if (compact) {
+		sections.push(
+			'Write markdown with these component tags. Never wrap tags in code fences.',
+			'Self-closing: {% tagname attr="value" count=3 list=["a","b"] /%}',
+			'With body: {% tagname attr="value" %} content {% /tagname %}',
+			'',
+		)
+	} else {
 		sections.push(
 			'Write natural markdown prose. Embed UI components using Markdoc tag syntax.',
 			'',
@@ -79,7 +86,7 @@ export function generatePrompt(registry: ComponentRegistry, options?: PromptOpti
 			'',
 			'Button groups:',
 			'{% button action="send" label="Show the details for Q4" /%}',
-			'{% button action="send" label="Export" variant="secondary" /%}',
+			'{% button action="send" label="Export the Q4 results as a table" variant="secondary" /%}',
 			'',
 			'Forms with inputs:',
 			'{% form name="contact" %}',
@@ -117,27 +124,37 @@ interface ZodField {
 	_def: ZodDef
 }
 
-function resolveType(def: ZodDef): string {
+/** Zod runs a preprocess step to find out, and yours may not expect undefined. */
+function isOptional(field: ZodField): boolean {
+	try {
+		return field.isOptional()
+	} catch {
+		return false
+	}
+}
+
+// `parents` are the objects around this type, so one that contains itself ends as "object"
+function resolveType(def: ZodDef, parents: ZodDef[] = []): string {
 	const type = (def.type as string) ?? ''
 
 	if (type === 'optional' || type === 'default') {
-		return resolveType(def.innerType?._def ?? {})
+		return resolveType(def.innerType?._def ?? {}, parents)
 	}
 
 	if (type === 'nullable') {
-		const inner = resolveType(def.innerType?._def ?? {})
+		const inner = resolveType(def.innerType?._def ?? {}, parents)
 		return inner ? `${inner} | null` : 'null'
 	}
 
 	// Unwrap preprocess/transform/pipe (e.g. ciEnum case-normalization, z.coerce.*)
 	if (type === 'pipe') {
 		const inner = def.out?._def
-		if (inner) return resolveType(inner)
+		if (inner) return resolveType(inner, parents)
 		return ''
 	}
 	if (type === 'effects') {
 		const inner = def.innerType?._def ?? def.schema?._def
-		if (inner) return resolveType(inner)
+		if (inner) return resolveType(inner, parents)
 		return ''
 	}
 
@@ -150,10 +167,33 @@ function resolveType(def: ZodDef): string {
 		return 'enum'
 	}
 
+	if (type === 'union') {
+		return (def.options as ZodField[])
+			.map((option) => resolveType(option._def, parents))
+			.join(' | ')
+	}
+
 	if (type === 'array') {
 		const inner = def.element?._def
-		if (inner) return `${resolveType(inner)}[]`
-		return 'array'
+		if (!inner) return 'array'
+		const item = resolveType(inner, parents)
+		const isObject = inner.type === 'object' || inner.type === 'record'
+		return item.includes(' | ') && !isObject ? `(${item})[]` : `${item}[]`
+	}
+
+	// Keys are quoted because values are written as JSON
+	if (type === 'object') {
+		if (parents.includes(def)) return 'object'
+		const fields = Object.entries(def.shape as Record<string, ZodField>).map(
+			([key, field]) =>
+				`"${key}"${isOptional(field) ? '?' : ''}: ${resolveType(field._def, [...parents, def]) || 'any'}`,
+		)
+		return `{${fields.join(', ')}}`
+	}
+	if (type === 'record')
+		return `{[key]: ${resolveType(def.valueType?._def ?? {}, parents) || 'any'}}`
+	if (type === 'literal') {
+		return (def.values as unknown[]).map((value) => JSON.stringify(value)).join(' | ')
 	}
 
 	if (type === 'string') return 'string'
@@ -197,7 +237,7 @@ function formatComponent(def: ComponentDefinition): string {
 	for (const [name, field] of Object.entries(shape)) {
 		const desc = (field as { description?: string }).description ?? ''
 		const typeStr = resolveType(field._def)
-		const opt = field.isOptional() ? ' (optional)' : ''
+		const opt = isOptional(field) ? ' (optional)' : ''
 		const typeHint = typeStr ? ` — ${typeStr}` : ''
 		lines.push(`  ${name}${typeHint}: ${desc}${opt}`)
 	}
@@ -214,7 +254,7 @@ function formatComponentCompact(def: ComponentDefinition): string {
 	const props = Object.entries(shape)
 		.map(([name, field]) => {
 			const type = resolveType(field._def)
-			const opt = field.isOptional() ? '?' : ''
+			const opt = isOptional(field) ? '?' : ''
 			return `${name}${opt}${type ? `(${type})` : ''}`
 		})
 		.join(' ')

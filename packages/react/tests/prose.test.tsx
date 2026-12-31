@@ -303,6 +303,25 @@ describe('SimpleMarkdown', () => {
 		})
 	})
 
+	it('renders code, tables with inline markdown, quotes and list numbers', () => {
+		const { container } = render(
+			<SimpleMarkdown
+				dataKey="t"
+				content={
+					'```js\n<b>\n```\n| **A** | B |\n|---|---|\n| `x` | y |\n\n> # Q\n> [l](javascript:x)\n\n3. c'
+				}
+			/>,
+		)
+		const code = container.querySelector('pre code')
+		expect(code?.textContent).toBe('<b>')
+		expect(code?.getAttribute('data-language')).toBe('js')
+		expect(container.querySelector('th strong')?.textContent).toBe('A')
+		expect(container.querySelector('td code')?.textContent).toBe('x')
+		expect(container.querySelector('blockquote h1')?.textContent).toBe('Q')
+		expect(container.querySelector('blockquote a')?.hasAttribute('href')).toBe(false)
+		expect(container.querySelector('ol')?.getAttribute('start')).toBe('3')
+	})
+
 	describe('empty content', () => {
 		it('renders a span with data-mdocui-prose for empty string', () => {
 			const { container } = render(<SimpleMarkdown content="" dataKey="t15" />)

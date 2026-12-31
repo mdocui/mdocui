@@ -5,7 +5,7 @@
  * so no renderer needs innerHTML.
  *
  * Covers bold, italic, bold+italic, strikethrough, inline code, links,
- * headings (h1-h3), lists, and paragraph breaks.
+ * headings (h1-h3), lists, fenced code, tables, quotes, and paragraph breaks.
  */
 
 export interface InlineToken {
@@ -15,10 +15,14 @@ export interface InlineToken {
 }
 
 export interface ProseBlock {
-	type: 'heading' | 'ulist' | 'olist' | 'paragraph'
+	type: 'heading' | 'ulist' | 'olist' | 'code' | 'table' | 'quote' | 'paragraph'
 	level?: number // for headings: 1-3
 	items?: string[] // for lists
-	content?: string // for heading / paragraph
+	start?: number // for olist, when it does not start at 1
+	content?: string // for heading / paragraph / code, and quote (markdown, for parseBlocks)
+	language?: string // for code
+	headers?: string[] // for table
+	rows?: string[][] // for table, each as long as headers
 }
 
 // Order matters: bold+italic (***) before bold (**) before italic (*)
@@ -30,7 +34,22 @@ const HEADING_RE = /^(#{1,3})[ \t]+(\S.*)$/
 // Matches unordered list items: leading '-' or '*', followed by space/tab, then non-whitespace content
 const UL_RE = /^[-*][ \t]+(\S.*)$/
 // Matches ordered list items: one or more digits, then '.' or ')', followed by space/tab, then non-whitespace content
-const OL_RE = /^\d+[.)][ \t]+(\S.*)$/
+const OL_RE = /^(\d+)[.)][ \t]+(\S.*)$/
+// Matches a code fence's opening line: three or more backticks, then an optional language
+const FENCE_RE = /^(`{3,})([^`]*)$/
+// Matches the line under a table's headers, such as | --- | :-: |
+const TABLE_RULE_RE = /^\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?$/
+// shortcut: nested quotes are flattened to one level, so deep nesting can't exhaust the stack
+const QUOTE_RE = /^(?:>\s*)*>\s?/
+
+function splitRow(line: string): string[] {
+	return line
+		.trim()
+		.replace(/^\|/, '')
+		.replace(/(?<!\\)\|$/, '')
+		.split(/(?<!\\)\|/)
+		.map((cell) => cell.trim().replaceAll('\\|', '|'))
+}
 
 /**
  * Href, but only if the scheme is safe. javascript: and data: come back
@@ -135,6 +154,59 @@ export function parseBlocks(content: string): ProseBlock[] {
 			continue
 		}
 
+		// Fenced code: up to the closing fence, or the end while it is still streaming
+		const fenceMatch = trimmed.match(FENCE_RE)
+		if (fenceMatch) {
+			flushParagraph()
+			const fence = fenceMatch[1]
+			// A fence inside a list item is indented, and so is its code
+			const indent = new RegExp(`^[ \\t]{0,${line.length - line.trimStart().length}}`)
+			const code: string[] = []
+			i++
+			while (i < lines.length) {
+				const end = lines[i].trim()
+				if (end.startsWith(fence) && !end.replace(/^`+/, '')) break
+				code.push(lines[i].replace(indent, ''))
+				i++
+			}
+			i++
+			const block: ProseBlock = { type: 'code', content: code.join('\n') }
+			const language = fenceMatch[2].trim().split(/\s/)[0]
+			if (language) block.language = language
+			blocks.push(block)
+			continue
+		}
+
+		// Table: a header row with a rule of as many columns under it
+		const rule = lines[i + 1]?.trim() ?? ''
+		if (trimmed.includes('|') && rule.includes('|') && TABLE_RULE_RE.test(rule)) {
+			const headers = splitRow(trimmed)
+			if (splitRow(rule).length === headers.length) {
+				flushParagraph()
+				const rows: string[][] = []
+				i += 2
+				while (i < lines.length && lines[i].includes('|')) {
+					const cells = splitRow(lines[i])
+					rows.push(headers.map((_, c) => cells[c] ?? ''))
+					i++
+				}
+				blocks.push({ type: 'table', headers, rows })
+				continue
+			}
+		}
+
+		// Quote: consecutive lines starting with >
+		if (trimmed.startsWith('>')) {
+			flushParagraph()
+			const quoted: string[] = []
+			while (i < lines.length && lines[i].trim().startsWith('>')) {
+				quoted.push(lines[i].trim().replace(QUOTE_RE, ''))
+				i++
+			}
+			blocks.push({ type: 'quote', content: quoted.join('\n') })
+			continue
+		}
+
 		// Unordered list: collect consecutive items
 		const ulMatch = trimmed.match(UL_RE)
 		if (ulMatch) {
@@ -160,19 +232,21 @@ export function parseBlocks(content: string): ProseBlock[] {
 		const olMatch = trimmed.match(OL_RE)
 		if (olMatch) {
 			flushParagraph()
-			const items: string[] = [olMatch[1]]
+			const items: string[] = [olMatch[2]]
 			i++
 			while (i < lines.length) {
 				const nextTrimmed = lines[i].trim()
 				const nextOl = nextTrimmed.match(OL_RE)
 				if (nextOl) {
-					items.push(nextOl[1])
+					items.push(nextOl[2])
 					i++
 				} else {
 					break
 				}
 			}
-			blocks.push({ type: 'olist', items })
+			// Steps with code between them are separate lists, so keep their numbers
+			const start = Number(olMatch[1])
+			blocks.push(start === 1 ? { type: 'olist', items } : { type: 'olist', items, start })
 			continue
 		}
 

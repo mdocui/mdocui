@@ -218,6 +218,16 @@ describe('Interactive components', () => {
 		expect(input.required).toBe(true)
 	})
 
+	it('renders a date input with date limits', () => {
+		const { container } = renderNodes([
+			componentNode('input', { name: 'day', type: 'date', min: '2027-01-01', max: '2027-01-31' }),
+		])
+		const input = container.querySelector('input') as HTMLInputElement
+		expect(input.type).toBe('date')
+		expect(input.min).toBe('2027-01-01')
+		expect(input.max).toBe('2027-01-31')
+	})
+
 	it('a required checkbox blocks the form until it is ticked', () => {
 		const onAction = vi.fn()
 		renderNodes(

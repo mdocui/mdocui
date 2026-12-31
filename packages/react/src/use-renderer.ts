@@ -2,6 +2,7 @@ import type { ASTNode, ParseMeta } from '@mdocui/core'
 import { createRegistry, StreamingParser } from '@mdocui/core'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MdocComponent } from './component'
+import { warnOnce } from './warn'
 
 export interface UseRendererOptions {
 	/** Your components, from component(), so their tags are recognized. */
@@ -30,6 +31,9 @@ export interface UseRendererReturn {
 	done: () => void
 	reset: () => void
 }
+
+/** Which reply an array of nodes came from. Renderer starts afresh when it changes. */
+export const replyIds = new WeakMap<ASTNode[], number>()
 
 export function useRenderer({
 	components,
@@ -70,6 +74,8 @@ export function useRenderer({
 			: null,
 	)
 	const doneRef = useRef(false)
+	// The whole reply so far, and which reply it is, to tell a new one from more of the same
+	const replyRef = useRef({ text: initialContent ?? '', id: 0 })
 	const rafRef = useRef<number | null>(null)
 
 	const [nodes, setNodes] = useState<ASTNode[]>(seed?.nodes ?? [])
@@ -77,6 +83,11 @@ export function useRenderer({
 		seed?.meta ?? { errors: [], nodeCount: 0, isComplete: true },
 	)
 	const [isStreaming, setIsStreaming] = useState(seed !== null && initialStreaming)
+
+	const show = useCallback((next: ASTNode[]) => {
+		replyIds.set(next, replyRef.current.id)
+		setNodes(next)
+	}, [])
 
 	const getParser = useCallback(() => {
 		if (!parserRef.current) {
@@ -90,7 +101,12 @@ export function useRenderer({
 
 	const push = useCallback(
 		(chunk: string) => {
-			if (doneRef.current) return
+			if (doneRef.current) {
+				if (chunk) {
+					warnOnce('push() after done() is ignored. Call reset() before each new reply.')
+				}
+				return
+			}
 			streamedTextRef.current = null
 			lastContentRef.current = null
 			if (!streamingRef.current) {
@@ -98,21 +114,23 @@ export function useRenderer({
 				setIsStreaming(true)
 			}
 			getParser().write(chunk)
+			replyRef.current.text += chunk
 
 			// Schedule a render for the next frame if one isn't already pending.
 			// This guarantees at most one React update per frame (~60fps) regardless
 			// of how fast tokens arrive, while always rendering the latest parser state.
+			// Not cancelled on unmount: StrictMode unmounts once on mount, which would lose the text.
 			if (rafRef.current === null) {
 				rafRef.current = requestAnimationFrame(() => {
 					rafRef.current = null
 					const current = parserRef.current
 					if (!current) return
-					setNodes(current.getSnapshot())
+					show(current.getSnapshot())
 					setMeta(current.getMeta())
 				})
 			}
 		},
-		[getParser],
+		[getParser, show],
 	)
 
 	const done = useCallback(() => {
@@ -124,12 +142,12 @@ export function useRenderer({
 		parser.flush()
 		streamedTextRef.current = null
 		lastContentRef.current = null
-		setNodes([...parser.getNodes()])
+		show([...parser.getNodes()])
 		setMeta(parser.getMeta())
 		streamingRef.current = false
 		doneRef.current = true
 		setIsStreaming(false)
-	}, [getParser])
+	}, [getParser, show])
 
 	const replaceContent = useCallback(
 		(content: string, options?: ReplaceContentOptions) => {
@@ -142,6 +160,14 @@ export function useRenderer({
 				rafRef.current = null
 			}
 			doneRef.current = false
+			const reply = replyRef.current
+			// Text may be edited while it streams, such as a cursor at the end, and trimmed at the end
+			const sameReply =
+				content !== '' &&
+				(streamingRef.current ||
+					content.startsWith(reply.text) ||
+					(!streaming && reply.text.startsWith(content)))
+			replyRef.current = { text: content, id: sameReply ? reply.id : reply.id + 1 }
 			const previous = streamedTextRef.current
 			if (previous !== null && parserRef.current && content.startsWith(previous)) {
 				if (content.length > previous.length)
@@ -163,10 +189,10 @@ export function useRenderer({
 				streamingRef.current = false
 				setIsStreaming(false)
 			}
-			setNodes(options?.streaming ? active.getSnapshot() : [...active.getNodes()])
+			show(options?.streaming ? active.getSnapshot() : [...active.getNodes()])
 			setMeta(active.getMeta())
 		},
-		[getParser],
+		[getParser, show],
 	)
 
 	const reset = useCallback(() => {
@@ -179,17 +205,22 @@ export function useRenderer({
 		lastContentRef.current = null
 		parserRef.current?.reset()
 		parserRef.current = null
-		setNodes([])
+		replyRef.current = { text: '', id: replyRef.current.id + 1 }
+		show([])
 		setMeta({ errors: [], nodeCount: 0, isComplete: true })
 		streamingRef.current = false
 		setIsStreaming(false)
-	}, [])
+	}, [show])
 
 	useEffect(() => {
-		return () => {
-			if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
+		if (isStreaming) return
+		for (const { code, tagName } of meta.errors) {
+			if (code !== 'unknown_tag') continue
+			warnOnce(
+				`Unknown component "${tagName}" was left out. If it is yours, add it to the components you pass to useRenderer.`,
+			)
 		}
-	}, [])
+	}, [isStreaming, meta])
 
 	return { nodes, meta, isStreaming, push, replaceContent, done, reset }
 }

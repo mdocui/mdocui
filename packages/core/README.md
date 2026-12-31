@@ -266,7 +266,7 @@ const prompt = generatePrompt(registry, {
 | `additionalRules` | `string[]` | Extra rules appended as a bullet list |
 | `examples` | `string[]` | Example markup blocks appended at the end |
 | `groups` | `ComponentGroup[]` | Groups components under named headings with optional notes |
-| `verbosity` | `'minimal' \| 'default'` | Prompt detail level. `minimal` outputs only component signatures (~90% fewer tokens). Default includes syntax docs, composition examples, and streaming guidelines. `'detailed'` is deprecated: it gives the same prompt as `'default'` |
+| `verbosity` | `'minimal' \| 'default'` | Prompt detail level. `minimal` outputs the tag syntax and component signatures, about a third of the default length. Default includes syntax docs, composition examples, and streaming guidelines. |
 
 ---
 
@@ -332,8 +332,8 @@ sanitizeHref('javascript:alert(1)') // undefined
 ```
 
 Supports bold, italic, bold+italic, strikethrough, inline code, links, headings
-(h1-h3), unordered and ordered lists, and paragraph breaks. `@mdocui/react`
-renders this via `SimpleMarkdown`.
+(h1-h3), unordered and ordered lists, fenced code, tables, quotes, and paragraph
+breaks. `@mdocui/react` renders this via `SimpleMarkdown`.
 
 ---
 

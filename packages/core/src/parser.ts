@@ -18,6 +18,9 @@ export class StreamingParser {
 	// Backticks: the run being read, and the length of the run that opened the current code
 	private tickRun = 0
 	private codeTicks = 0
+	// A component was found inside this code fence, so the fence is a mistake: drop its closing
+	// line. Fences deeper than it belong to the component.
+	private strayFence: { ticks: number; depth: number } | null = null
 	private options: Required<ParserOptions>
 
 	constructor(options?: ParserOptions) {
@@ -66,6 +69,7 @@ export class StreamingParser {
 		for (const token of remaining) {
 			this.processToken(token, newNodes)
 		}
+		this.handleProse(this.endTickRun(), newNodes)
 
 		this.closeVoid(newNodes)
 		while (this.bodyStack.length > 0) {
@@ -162,27 +166,33 @@ export class StreamingParser {
 		this.errors = []
 		this.tickRun = 0
 		this.codeTicks = 0
+		this.strayFence = null
 	}
 
 	private processToken(token: Token, out: ASTNode[]): void {
 		if (token.type === TokenType.PROSE) {
-			this.trackCode(token.raw)
-		} else {
-			this.endTickRun()
-			// A tag we don't know, shown as code, is template syntax the reader should see.
-			// Known tags still render: models sometimes fence their components by mistake.
-			const inCode = this.codeTicks > 0 || (this.isInBody() && this.takesCode(this.currentFrame()))
-			if (inCode && !this.isKnown(token.name ?? '')) {
-				this.trackCode(token.raw)
-				this.handleProse(token.raw, out)
-				return
-			}
+			this.handleProse(this.trackCode(token.raw), out)
+			return
+		}
+
+		this.handleProse(this.endTickRun(), out)
+		// A tag we don't know, shown as code, is template syntax the reader should see.
+		// Known tags still render: models sometimes fence their components by mistake.
+		const inCode =
+			this.codeTicks > 0 ||
+			this.strayFence !== null ||
+			(this.isInBody() && this.takesCode(this.currentFrame()))
+		if (inCode && !this.isKnown(token.name ?? '')) {
+			this.handleProse(this.trackCode(token.raw), out)
+			return
+		}
+		if (this.codeTicks >= 3 && !this.strayFence) {
+			this.strayFence = { ticks: this.codeTicks, depth: this.fenceDepth() }
+			this.codeTicks = 0
+			this.dropFenceLine(out)
 		}
 
 		switch (token.type) {
-			case TokenType.PROSE:
-				this.handleProse(token.raw, out)
-				break
 			case TokenType.TAG_SELF_CLOSE:
 				this.handleSelfClose(token, out)
 				break
@@ -195,30 +205,76 @@ export class StreamingParser {
 		}
 	}
 
-	private trackCode(text: string): void {
+	/** Follow code spans and fences. Returns the text to keep, without a stray fence's closing line. */
+	private trackCode(text: string): string {
+		let kept = ''
 		for (const char of text) {
 			if (char === '`') {
 				this.tickRun++
+				// In a stray fence, wait to see whether this run closes it
+				if (!this.atStrayFence()) kept += char
 				continue
 			}
-			this.endTickRun()
+			kept += this.endTickRun(char) + char
 			// shortcut: inline code ends at a newline, so a stray backtick can't turn the
 			// rest into code; track blank lines instead if models wrap code spans
 			if (char === '\n' && this.codeTicks < 3) this.codeTicks = 0
 		}
+		return kept
 	}
 
-	private endTickRun(): void {
-		if (this.tickRun === 0) return
-		if (this.codeTicks === 0) {
-			this.codeTicks = this.tickRun
-		} else if (
-			this.tickRun === this.codeTicks ||
-			(this.codeTicks >= 3 && this.tickRun > this.codeTicks)
-		) {
+	/** Returns the backticks trackCode held back, unless they closed a stray fence. */
+	private endTickRun(next = '\n'): string {
+		if (this.tickRun === 0) return ''
+		const run = this.tickRun
+		this.tickRun = 0
+		const stray = this.atStrayFence()
+		if (stray && run >= stray.ticks) {
+			this.strayFence = null
+			if (/\s/.test(next)) return ''
+			// Text right after the backticks, as in ```js, opens a fence instead
+			this.codeTicks = run
+		} else if (this.codeTicks === 0) {
+			this.codeTicks = run
+		} else if (run === this.codeTicks || (this.codeTicks >= 3 && run > this.codeTicks)) {
 			this.codeTicks = 0
 		}
-		this.tickRun = 0
+		return stray ? '`'.repeat(run) : ''
+	}
+
+	/** The stray fence, when backticks here could close it. */
+	private atStrayFence() {
+		return this.strayFence && this.fenceDepth() <= this.strayFence.depth ? this.strayFence : null
+	}
+
+	/** Open components, without a tag that takes no body: text after it is not inside it. */
+	private fenceDepth(): number {
+		const depth = this.bodyStack.length
+		if (depth === 0) return 0
+		const frame = this.currentFrame()
+		return this.options.voidTags.has(frame.name) && !this.takesCode(frame) ? depth - 1 : depth
+	}
+
+	/** Remove a fence's opening line when nothing but blank space follows it. */
+	private dropFenceLine(out: ASTNode[]): void {
+		const target = this.isInBody()
+			? this.currentFrame().children
+			: out.length > 0
+				? out
+				: this.completedNodes
+		const last = target[target.length - 1]
+		if (last?.type !== 'prose') return
+		// An earlier write may hold the start of the same text
+		const completed = this.completedNodes[this.completedNodes.length - 1]
+		const before =
+			target === out && out.length === 1 && completed?.type === 'prose' ? completed : null
+		const text = (before?.content ?? '') + last.content
+		const content = text.replace(/(^|\n)[ \t]*`{3,}[^\n`]*\n\s*$/, '$1')
+		if (content === text) return
+		target.pop()
+		if (before) this.completedNodes.pop()
+		// A new node: the old one may already be rendered
+		if (content.trim()) (before ? this.completedNodes : target).push({ type: 'prose', content })
 	}
 
 	private handleProse(content: string, out: ASTNode[]): void {

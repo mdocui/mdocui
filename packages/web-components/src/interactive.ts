@@ -174,6 +174,7 @@ export function input({ props, className, uid }: InteractiveArgs): HTMLElement {
 	}
 	if (!className) {
 		el.style.width = '100%'
+		el.style.boxSizing = 'border-box'
 		el.style.padding = '8px 12px'
 		el.style.border = '1px solid currentColor'
 		el.style.borderRadius = '6px'
@@ -209,6 +210,7 @@ export function textarea({ props, className, uid }: InteractiveArgs): HTMLElemen
 	if (props.maxLength !== undefined) el.setAttribute('maxlength', String(props.maxLength))
 	if (!className) {
 		el.style.width = '100%'
+		el.style.boxSizing = 'border-box'
 		el.style.padding = '8px 12px'
 		el.style.border = '1px solid currentColor'
 		el.style.borderRadius = '6px'
@@ -320,6 +322,7 @@ export function select({ props, className, isStreaming, emit, uid }: Interactive
 	if (isStreaming()) markStreamDisabled(el)
 	if (!className) {
 		el.style.width = '100%'
+		el.style.boxSizing = 'border-box'
 		el.style.padding = '8px 12px'
 		el.style.border = '1px solid currentColor'
 		el.style.borderRadius = '6px'

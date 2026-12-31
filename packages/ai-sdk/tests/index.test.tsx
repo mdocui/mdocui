@@ -159,6 +159,19 @@ describe('MdocMessage', () => {
 		expect(sendMessage).not.toHaveBeenCalled()
 	})
 
+	it('warns about an action nobody handles', () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+		render(
+			<MdocMessage
+				message={msg('{% button action="export" label="Export" /%}')}
+				sendMessage={vi.fn()}
+			/>,
+		)
+		fireEvent.click(screen.getByRole('button'))
+		expect(warn).toHaveBeenCalledWith(expect.stringContaining('Pass onAction'))
+		warn.mockRestore()
+	})
+
 	it('renders custom components', () => {
 		const weather = component(
 			defineComponent({

@@ -502,10 +502,50 @@ describe('template code shown as code', () => {
 
 	it('keeps it inside a component, and renders a fenced component', () => {
 		const { nodes, errors } = parse('```\n{% card %}`{% for %}`{% /card %}\n```')
-		expect(nodes.map((n) => n.type)).toEqual(['prose', 'component', 'prose'])
-		expect(nodes[1]).toMatchObject({ children: [{ type: 'prose', content: '`{% for %}`' }] })
+		expect(nodes.map((n) => n.type)).toEqual(['component', 'prose'])
+		expect(nodes[0]).toMatchObject({ children: [{ type: 'prose', content: '`{% for %}`' }] })
 		expect(errors).toEqual([])
 	})
+
+	it.each([
+		['the fence around it', 'Hi\n```\n{% card %}x{% /card %}\n```\nBye', ['Hi\n', '\n\nBye']],
+		[
+			'a title and Windows line endings',
+			'```md title="x"\r\n{% card %}x{% /card %}\r\n```\r\nBye',
+			['\r\n\r\nBye'],
+		],
+		['a language too', '```md\n{% card %}x{% /card %}\n```\n\nBye', ['\n\n\nBye']],
+		['only the closing line after real code', '```\na\n{% card /%}\n```\nb', ['```\na\n', '\n\nb']],
+		['not a later fence', '```\n{% card /%}\n```\n```js\na\n```', ['\n\n```js\na\n```']],
+		[
+			'not a fence inside the component',
+			'```\n{% card %}\n```js\na\n```\n{% /card %}\n```\nb',
+			['\n\nb'],
+		],
+	])('drops %s, however it is split', (_, input, prose) => {
+		const whole = parse(input).nodes
+		expect(whole.filter((n) => n.type === 'prose').map((n) => n.content)).toEqual(prose)
+		const splits = Array.from(input, (_, at) => [input.slice(0, at), input.slice(at)])
+		for (const chunks of [...splits, [...input]]) {
+			const p = new StreamingParser({ knownTags: new Set(['card']) })
+			for (const chunk of chunks) p.write(chunk)
+			p.flush()
+			expect(p.getNodes()).toEqual(whole)
+		}
+	})
+
+	it.each(['```js', '```'])(
+		'keeps %s inside a fenced component, and its contents as code',
+		(fence) => {
+			const body = `\n${fence}\n{% nope %}\n\`\`\`\n`
+			const { nodes, errors } = parse(`\`\`\`\n{% card %}${body}{% /card %}\n\`\`\`\nb`)
+			expect(nodes).toMatchObject([
+				{ name: 'card', children: [{ type: 'prose', content: body }] },
+				{ type: 'prose', content: '\n\nb' },
+			])
+			expect(errors).toEqual([])
+		},
+	)
 
 	it('forgets open code on reset', () => {
 		const p = new StreamingParser({ knownTags: new Set(['card']) })
@@ -524,6 +564,14 @@ describe('code written as the body of a code-block', () => {
 		p.flush()
 		return { nodes: p.getNodes(), errors: p.getMeta().errors }
 	}
+
+	it('keeps a fence written in the body when the whole component is fenced', () => {
+		const { nodes } = parse('```\n{% code-block %}\n```js\na\n```\n{% /code-block %}\n```\nBye')
+		expect(nodes).toMatchObject([
+			{ props: { code: '```js\na\n```' } },
+			{ type: 'prose', content: '\n\nBye' },
+		])
+	})
 
 	it('becomes the code prop, keeping indentation and template tags', () => {
 		const { nodes, errors } = parse(

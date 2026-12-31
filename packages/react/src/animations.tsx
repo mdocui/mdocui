@@ -24,16 +24,14 @@ export function AnimateIn({ children, isStreaming }: AnimateInProps): ReactNode 
 		if (isStreaming) ensureKeyframes()
 	}, [isStreaming])
 
-	if (!isStreaming) {
-		return children
-	}
-
-	const style: CSSProperties = {
-		animation: `${ANIMATION_NAME} 200ms ease-out both`,
-	}
+	// The wrapper stays when streaming ends: removing it would remount the children
+	// and lose what someone typed. `contents` keeps it out of the layout.
+	const style: CSSProperties = isStreaming
+		? { animation: `${ANIMATION_NAME} 200ms ease-out both` }
+		: { display: 'contents' }
 
 	return (
-		<div data-mdocui-animate style={style}>
+		<div data-mdocui-animate={isStreaming || undefined} style={style}>
 			{children}
 		</div>
 	)

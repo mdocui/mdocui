@@ -1,6 +1,6 @@
 {
 	"name": "@mdocui/core",
-	"version": "0.11.0",
+	"version": "0.12.0",
 	"description": "Streaming parser, component registry and prompt generator for mdocUI, the open-source generative UI library for AI chat and apps",
 	"type": "module",
 	"main": "./dist/index.cjs",

@@ -67,8 +67,8 @@ export function Input({ props, className }: ComponentProps) {
 	const minLength = props.minLength as number | undefined
 	const maxLength = props.maxLength as number | undefined
 	const pattern = props.pattern as string | undefined
-	const min = props.min as number | undefined
-	const max = props.max as number | undefined
+	const min = props.min as number | string | undefined
+	const max = props.max as number | string | undefined
 	const step = props.step as number | undefined
 	const uid = useId()
 	const id = `mdocui-${name}-${uid}`

@@ -5,6 +5,12 @@ import { defineComponent } from './registry'
 const flag = () =>
 	z.preprocess((v) => (v === 'false' ? false : v === 'true' ? true : v), z.boolean())
 
+/** An input's min or max: a number, or a date for type=date. */
+const BOUND_ERROR = 'Invalid input: expected a number, or a date like 2027-01-31'
+// Not z.coerce.number(), which reads "" and false as 0
+const numeric = z.preprocess((v) => (typeof v === 'string' && v.trim() ? Number(v) : v), z.number())
+const bound = () => z.union([numeric, z.iso.date(BOUND_ERROR)], { error: BOUND_ERROR })
+
 /** Case-insensitive enum — LLMs often output "Up" instead of "up". */
 function ciEnum<T extends [string, ...string[]]>(values: T) {
 	return z.preprocess((v) => (typeof v === 'string' ? v.toLowerCase() : v), z.enum(values))
@@ -116,15 +122,15 @@ export const input = defineComponent({
 			name: z.string().describe('Field name for form state'),
 			label: z.string().optional().describe('Input label'),
 			placeholder: z.string().optional().describe('Placeholder text'),
-			type: ciEnum(['text', 'email', 'password', 'number', 'url'])
+			type: ciEnum(['text', 'email', 'password', 'number', 'url', 'date'])
 				.optional()
 				.describe('Input type'),
 			required: flag().optional().describe('Whether field is required'),
 			minLength: z.coerce.number().int().positive().optional().describe('Minimum character length'),
 			maxLength: z.coerce.number().int().positive().optional().describe('Maximum character length'),
 			pattern: z.string().optional().describe('Regex pattern the value must match'),
-			min: z.coerce.number().optional().describe('Minimum value (type=number)'),
-			max: z.coerce.number().optional().describe('Maximum value (type=number)'),
+			min: bound().optional().describe('Minimum number, or date as YYYY-MM-DD'),
+			max: bound().optional().describe('Maximum number, or date as YYYY-MM-DD'),
 			step: z.coerce.number().positive().optional().describe('Step increment (type=number)'),
 		})
 		.refine(
@@ -297,7 +303,7 @@ export const image = defineComponent({
 
 export const codeBlock = defineComponent({
 	name: 'code-block',
-	description: 'Syntax-highlighted code block',
+	description: 'Code block with an optional title',
 	props: z.object({
 		language: z.string().optional().describe('Programming language'),
 		title: z.string().optional().describe('Code block title or filename'),

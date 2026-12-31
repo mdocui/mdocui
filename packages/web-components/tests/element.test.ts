@@ -719,3 +719,73 @@ describe('fields written without their slash', () => {
 		}
 	})
 })
+
+describe('date input', () => {
+	it('keeps its limits and submits the chosen date', () => {
+		const el = create()
+		const events: unknown[] = []
+		el.addEventListener('mdocui:action', (e) => events.push((e as CustomEvent).detail))
+		el.markup =
+			'{% form name="f" %}{% input name="day" type="date" min="2027-01-01" /%}{% button action="submit:f" label="Go" /%}{% /form %}'
+		const input = el.querySelector('input') as HTMLInputElement
+		expect(input.type).toBe('date')
+		expect(input.min).toBe('2027-01-01')
+		input.value = '2027-01-15'
+		el.querySelector('button')?.click()
+		expect(events).toMatchObject([{ type: 'form_submit', formState: { day: '2027-01-15' } }])
+	})
+})
+
+describe('code, tables and quotes in markdown', () => {
+	const markup =
+		'```js\n<b>\n```\n| **A** | B |\n|---|---|\n| `x` | y |\n\n> # Q\n> [l](javascript:x)\n\n3. c'
+
+	it('renders them, streamed or not', () => {
+		const whole = create()
+		whole.markup = markup
+		expect(whole.querySelector('pre code')?.textContent).toBe('<b>')
+		expect(whole.querySelector('pre code')?.getAttribute('data-language')).toBe('js')
+		expect(whole.querySelector('th strong')?.textContent).toBe('A')
+		expect(whole.querySelector('td code')?.textContent).toBe('x')
+		expect(whole.querySelector('blockquote h1')?.textContent).toBe('Q')
+		expect(whole.querySelector('blockquote a')).toBeNull()
+		expect(whole.querySelector('ol')?.getAttribute('start')).toBe('3')
+		for (const size of [1, 5]) {
+			const el = create()
+			for (let i = 0; i < markup.length; i += size) el.push(markup.slice(i, i + size))
+			el.done()
+			expect(el.innerHTML).toBe(whole.innerHTML)
+		}
+	})
+
+	it('drops a fence around a component, streamed or not', () => {
+		const fenced = 'Hi\n\n```\n{% card title="T" %}x{% /card %}\n```\n\nBye'
+		const el = create()
+		for (const char of fenced) el.push(char)
+		el.done()
+		expect(el.querySelector('[data-mdocui-card]')).not.toBeNull()
+		expect(el.querySelector('pre')).toBeNull()
+		expect(el.textContent).not.toContain('`')
+		expect(el.textContent).toContain('Bye')
+	})
+})
+
+describe('a code fence around components', () => {
+	const src =
+		'{% button action="continue" label="A" /%}\n\n```\n{% button action="continue" label="B" /%}\n```\n'
+
+	it.each([1, 7, 20, src.length])('keeps every button in chunks of %i', (size) => {
+		const el = create()
+		for (let i = 0; i < src.length; i += size) el.push(src.slice(i, i + size))
+		el.done()
+		expect([...el.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['A', 'B'])
+		expect(el.querySelector('pre')).toBeNull()
+	})
+})
+
+it('keeps text fields inside their container', () => {
+	const el = create()
+	el.markup = '{% input name="a" /%}{% textarea name="b" /%}{% select name="c" options=["x"] /%}'
+	for (const field of el.querySelectorAll<HTMLElement>('input, textarea, select'))
+		expect(field.style.boxSizing).toBe('border-box')
+})
