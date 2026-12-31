@@ -45,7 +45,7 @@ This release adds a devtools panel for finding out why a reply looks wrong.
 **Do I need to change anything?** No. If you pass `verbosity: 'detailed'` to `generatePrompt()`, change it to `'default'` before 0.12.0. The prompt stays the same.
 
 ### Added
-- `@mdocui/devtools`: a `<mdoc-devtools>` panel that floats over your page. It shows the parsed tree, parser state and errors while a reply streams, and wrong props beside the component they belong to. It can also replay a finished reply chunk by chunk. Thanks to @Shanvit7, whose replay work for the CLI preview (#32) this builds on.
+- `@mdocui/devtools`: a `<mdoc-devtools>` panel that floats over your page. It shows the parsed tree, parser state and errors while a reply streams, and wrong props beside the component they belong to. It can also replay a finished reply chunk by chunk, and sit in any corner of the page. Thanks to @Shanvit7, whose replay work for the CLI preview (#32) this builds on.
 
 ### Deprecated
 - `verbosity: 'detailed'` in `generatePrompt()`. It has always given the same prompt as `'default'`, and will be removed in 0.12.0.

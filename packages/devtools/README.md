@@ -14,7 +14,7 @@ pnpm add -D @mdocui/devtools
 
 ## Quick Start
 
-Importing the package registers `<mdoc-devtools>`. It floats over the page: click **mdocUI devtools** in the bottom right corner to open it. Put it at the end of `<body>` and feed it the same chunks as your renderer.
+Importing the package registers `<mdoc-devtools>`. It floats over the page: click **mdocUI devtools** in the bottom right corner to open it, or [move it to another corner](#position). Put it at the end of `<body>` and feed it the same chunks as your renderer.
 
 ```html
 <mdoc-ui></mdoc-ui>
@@ -58,7 +58,8 @@ import { components } from './components' // the list you pass to useRenderer
 declare module 'react' {
   namespace JSX {
     interface IntrinsicElements {
-      'mdoc-devtools': HTMLAttributes<HTMLElement> & RefAttributes<MdocDevtoolsElement>
+      'mdoc-devtools': HTMLAttributes<HTMLElement> &
+        RefAttributes<MdocDevtoolsElement> & { position?: string }
     }
   }
 }
@@ -77,7 +78,46 @@ export function Devtools({ text, streaming }: { text: string; streaming: boolean
 }
 ```
 
-Render it at the end of your app: `<Devtools text={text} streaming={isStreaming} />`.
+Render it at the end of your app, as shown next.
+
+## Development only
+
+Load the panel only in development, so your users never see it. In React, import the component above like this:
+
+```tsx
+import { lazy, Suspense } from 'react'
+
+const Devtools =
+  process.env.NODE_ENV === 'development'
+    ? lazy(() => import('./Devtools').then((m) => ({ default: m.Devtools })))
+    : null
+
+// at the end of your app
+{Devtools && (
+  <Suspense>
+    <Devtools text={text} streaming={isStreaming} />
+  </Suspense>
+)}
+```
+
+Without React, import it behind your bundler's development flag, and add the element there too. With Vite:
+
+```js
+if (import.meta.env.DEV) {
+  await import('@mdocui/devtools')
+  document.body.append(document.createElement('mdoc-devtools'))
+}
+```
+
+## Position
+
+The panel starts in the bottom right corner. If it covers something there, such as a Send button, open it and pick another corner under **Position**. Your browser remembers the choice.
+
+To change where it starts for everyone, set `position` to `bottom-left`, `top-left` or `top-right`. A corner picked in the panel wins over this:
+
+```html
+<mdoc-devtools position="bottom-left"></mdoc-devtools>
+```
 
 ## What it shows
 
@@ -138,13 +178,10 @@ Replay happens in the panel only: your renderer keeps showing the finished reply
 | `replaceContent(text, { streaming })` | Show the whole text so far. Leave out `streaming` when the reply has ended |
 | `done()` | Close the stream and flush |
 | `reset()` | Clear and start again |
+| `position` | Attribute: `bottom-right` (default), `bottom-left`, `top-right` or `top-left` |
 | `registry` | A `ComponentRegistry`; defaults to the built-ins. Pass your renderer's registry so your own tags are recognized and checked. Setting it clears the panel |
 
-The panel uses a shadow root, so page styles stay out. It follows the page's `color-scheme`. To move it to another corner, use CSS:
-
-```css
-mdoc-devtools { right: auto; left: 16px; }
-```
+The panel uses a shadow root, so page styles stay out. It follows the page's `color-scheme`.
 
 Model output is shown as text, never as HTML. Importing the package during a server render does nothing. The only runtime dependency is `@mdocui/core`.
 
