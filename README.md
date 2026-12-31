@@ -414,7 +414,7 @@ pnpm playground
 
 ## Contributing
 
-Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for the full guide.
+Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for the full guide. [ACCESSIBILITY.md](ACCESSIBILITY.md) lists what works and what is still missing for people who use a keyboard or screen reader.
 
 1. Fork the repo
 2. Create a feature branch (`git checkout -b feature/my-change`)
