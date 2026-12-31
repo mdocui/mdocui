@@ -1,0 +1,59 @@
+{
+	"name": "@mdocui/devtools",
+	"version": "0.10.1",
+	"private": true,
+	"description": "Devtools for mdocUI: a browser panel that shows the parsed tree, parser state and errors while an AI reply streams",
+	"type": "module",
+	"main": "./dist/index.cjs",
+	"module": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"import": {
+				"types": "./dist/index.d.ts",
+				"default": "./dist/index.js"
+			},
+			"require": {
+				"types": "./dist/index.d.cts",
+				"default": "./dist/index.cjs"
+			}
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"build": "tsup",
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"clean": "rm -rf dist",
+		"typecheck": "tsc --noEmit -p tsconfig.test.json"
+	},
+	"dependencies": {
+		"@mdocui/core": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "^26.6.12",
+		"jsdom": "^31.3.0",
+		"tsup": "catalog:",
+		"vitest": "catalog:"
+	},
+	"homepage": "https://mdocui.dev",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/mdocui/mdocui",
+		"directory": "packages/devtools"
+	},
+	"keywords": [
+		"markdoc",
+		"llm",
+		"generative-ui",
+		"devtools",
+		"ast",
+		"streaming"
+	],
+	"publishConfig": {
+		"access": "public"
+	}
+}

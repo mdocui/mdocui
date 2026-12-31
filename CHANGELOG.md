@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `@mdocui/devtools`, in development and not on npm yet: a `<mdoc-devtools>` panel that shows the parsed tree, parser state and errors while a reply streams.
+
 ## [0.10.1] - 2026-12-29
 
 ### Fixed

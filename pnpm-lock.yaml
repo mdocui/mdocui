@@ -147,6 +147,25 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.12)(jsdom@31.3.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16))
 
+  packages/devtools:
+    dependencies:
+      '@mdocui/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      jsdom:
+        specifier: ^31.3.0
+        version: 31.3.0
+      tsup:
+        specifier: 'catalog:'
+        version: 9.0.0(postcss@8.5.35)(tsx@4.23.16)(typescript@6.0.3)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.12)(jsdom@31.3.0)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16))
+
   packages/langchain:
     dependencies:
       '@mdocui/core':

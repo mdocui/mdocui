@@ -106,6 +106,7 @@ The [full comparison](https://mdocui.dev/docs/mdocui-vs-openui-json-render-and-a
 | [`@mdocui/langchain`](packages/langchain) | Stream LangChain and LangGraph output into any mdocUI renderer | Beta |
 | [`@mdocui/web-components`](packages/web-components) | `<mdoc-ui>` custom element — any framework, or none | Beta |
 | [`@mdocui/cli`](packages/cli) | Scaffold, generate system prompts, preview | Beta |
+| [`@mdocui/devtools`](packages/devtools) | `<mdoc-devtools>` panel: the parsed tree, parser state and errors while a reply streams | In development |
 
 ## Quick Start
 
