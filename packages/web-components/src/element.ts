@@ -162,6 +162,14 @@ export class MdocUIElement extends Base {
 			components: this.components,
 		}
 
+		// Dropping a stray code fence can merge the last items into one
+		if (next.length < this.renderedCount) {
+			this.renderedCount = Math.max(next.length - 1, 0)
+			for (const el of this.rendered.splice(this.renderedCount)) el?.parentNode?.removeChild(el)
+			const last = next[this.renderedCount - 1]
+			this.lastSignature = last ? signatureOf(last, pending?.tag) : ''
+		}
+
 		// The old tail may have grown. Once it stops changing, leave it be.
 		const lastIndex = this.renderedCount - 1
 		if (lastIndex >= 0 && next[lastIndex]) {

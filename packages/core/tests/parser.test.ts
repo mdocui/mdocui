@@ -520,13 +520,27 @@ describe('template code shown as code', () => {
 	])('drops %s, however it is split', (_, input, prose) => {
 		const whole = parse(input).nodes
 		expect(whole.filter((n) => n.type === 'prose').map((n) => n.content)).toEqual(prose)
-		for (let size = 1; size < 8; size++) {
+		const splits = Array.from(input, (_, at) => [input.slice(0, at), input.slice(at)])
+		for (const chunks of [...splits, [...input]]) {
 			const p = new StreamingParser({ knownTags: new Set(['card']) })
-			for (let i = 0; i < input.length; i += size) p.write(input.slice(i, i + size))
+			for (const chunk of chunks) p.write(chunk)
 			p.flush()
 			expect(p.getNodes()).toEqual(whole)
 		}
 	})
+
+	it.each(['```js', '```'])(
+		'keeps %s inside a fenced component, and its contents as code',
+		(fence) => {
+			const body = `\n${fence}\n{% nope %}\n\`\`\`\n`
+			const { nodes, errors } = parse(`\`\`\`\n{% card %}${body}{% /card %}\n\`\`\`\nb`)
+			expect(nodes).toMatchObject([
+				{ name: 'card', children: [{ type: 'prose', content: body }] },
+				{ type: 'prose', content: '\n\nb' },
+			])
+			expect(errors).toEqual([])
+		},
+	)
 
 	it('forgets open code on reset', () => {
 		const p = new StreamingParser({ knownTags: new Set(['card']) })

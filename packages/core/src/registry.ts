@@ -90,13 +90,14 @@ export class ComponentRegistry {
 			return { valid: false, errors: [`Unknown component: ${tagName}`] }
 		}
 
-		let result = def.props.safeParse(props)
+		let input = props
+		let result = def.props.safeParse(input)
 		if (!result.success) {
 			// The parser leaves owner={"id": 1} as text, since it can't tell an object from code
 			const objects = parseObjects(props, result.error.issues)
 			if (objects) {
-				const retry = def.props.safeParse({ ...props, ...objects })
-				if (retry.success) result = retry
+				input = { ...props, ...objects }
+				result = def.props.safeParse(input)
 			}
 		}
 		if (result.success) {
@@ -107,19 +108,23 @@ export class ComponentRegistry {
 		const errors = result.error.issues.map((issue: z.ZodIssue) =>
 			[issue.path.join('.'), issue.message].filter(Boolean).join(': '),
 		)
-		// In coerce mode the errors are still reported, with the raw props to render with
-		return this.coerce ? { valid: false, errors, props } : { valid: false, errors }
+		// In coerce mode the errors are still reported, with the props as written to render with
+		return this.coerce ? { valid: false, errors, props: input } : { valid: false, errors }
 	}
 }
 
-/** The props that failed and hold a JSON object as text, parsed. */
+/** The props that should be an object and hold one as JSON text, parsed. */
 function parseObjects(
 	props: Record<string, unknown>,
-	issues: readonly { path: PropertyKey[] }[],
+	issues: readonly z.ZodIssue[],
 ): Record<string, unknown> | null {
 	const parsed: Record<string, unknown> = {}
-	for (const { path } of issues) {
-		const key = String(path[0])
+	for (const issue of issues) {
+		const wantsObject =
+			issue.code === 'invalid_union' ||
+			(issue.code === 'invalid_type' && /^(object|record)$/.test(issue.expected))
+		if (!wantsObject) continue
+		const key = String(issue.path[0])
 		const value = props[key]
 		if (typeof value !== 'string' || !value.startsWith('{')) continue
 		try {

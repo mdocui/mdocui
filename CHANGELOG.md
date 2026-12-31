@@ -13,6 +13,10 @@ This release shows more of the markdown AI models write, and tells you when some
 
 **Do I need to change anything?** Only if you pass `verbosity: 'detailed'` to `generatePrompt()`. Remove it: the default prompt is the same. If you style replies with your own CSS, check how code blocks, tables and quotes look, because they used to show as plain text.
 
+Two types also changed, for code that uses them directly:
+- `parseBlocks()` can return blocks of type `code`, `table` and `quote`. A table has `headers` and `rows` instead of `content`.
+- If you replaced the built-in `input`, its `min` and `max` can now be a date string as well as a number, and `type` can be `date`.
+
 ### Added
 - Fenced code blocks, tables and quotes in a reply now show as code blocks, tables and quotes, in React and web components.
 - `@mdocui/react` warns in development when text arrives after `done()` without a `reset()`, when a component is missing from `useRenderer` or `Renderer`, and when a click or form submit has no `onAction`. Each warning shows once.
@@ -27,6 +31,11 @@ This release shows more of the markdown AI models write, and tells you when some
 - `verbosity: 'minimal'` in `generatePrompt()` now includes the tag syntax. Without it, models answered in HTML or JSX and no components showed.
 - The prompt describes the fields of object props, such as `items — {"name": string, "price": number}[]`, instead of leaving them blank.
 - A prop whose schema is an object can be written as `owner={"id": 7}`.
+- React: text typed into a form, and the open tab or accordion, are no longer lost when the reply finishes.
+- React: a new reply no longer starts with its form already submitted.
+- React: text pushed while a component mounts shows right away in StrictMode.
+- Progress bars show their value. The bar and its track used to be the same color.
+- Web components: text fields no longer stick out of their container.
 - Numbered lists keep their numbers when something sits between the steps, instead of starting again at 1.
 
 ## [0.11.0] - 2026-12-30
@@ -249,7 +258,8 @@ This release handles the small mistakes AI models make when they write component
 ### Added
 - Initial release of **`@mdocui/core`** (streaming Markdoc parser, component registry, prompt generator) and **`@mdocui/react`** (React renderer with built-in components).
 
-[Unreleased]: https://github.com/mdocui/mdocui/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/mdocui/mdocui/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/mdocui/mdocui/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/mdocui/mdocui/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/mdocui/mdocui/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/mdocui/mdocui/compare/v0.9.2...v0.10.0

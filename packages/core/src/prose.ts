@@ -40,7 +40,7 @@ const FENCE_RE = /^(`{3,})[ \t]*([^`]*)$/
 // Matches the line under a table's headers, such as | --- | :-: |
 const TABLE_RULE_RE = /^\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?$/
 // shortcut: nested quotes are flattened to one level, so deep nesting can't exhaust the stack
-const QUOTE_RE = /^(>[ \t]?)+/
+const QUOTE_RE = /^(?:>[ \t]*)*>[ \t]?/
 
 function splitRow(line: string): string[] {
 	return line

@@ -9,6 +9,7 @@ import { defaultComponents } from './defaults'
 import { MdocUIErrorBoundary } from './error-boundary'
 import { SimpleMarkdown } from './prose'
 import { ComponentShimmer } from './shimmer'
+import { replyIds } from './use-renderer'
 import { unhandledAction, warnOnce } from './warn'
 
 export interface RendererProps {
@@ -102,7 +103,12 @@ export function Renderer({
 
 	return (
 		<MdocUIProvider value={ctx}>
-			<div data-mdocui style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+			<div
+				// A new reply must not take over a submitted form or an open tab from the last one
+				key={replyIds.get(nodes) ?? 0}
+				data-mdocui
+				style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}
+			>
 				{grouped.map((item, idx) => {
 					if (item.type === 'button-row') {
 						return (

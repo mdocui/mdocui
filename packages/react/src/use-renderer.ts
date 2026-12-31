@@ -32,6 +32,9 @@ export interface UseRendererReturn {
 	reset: () => void
 }
 
+/** Which reply an array of nodes came from. Renderer starts afresh when it changes. */
+export const replyIds = new WeakMap<ASTNode[], number>()
+
 export function useRenderer({
 	components,
 	initialContent,
@@ -71,6 +74,8 @@ export function useRenderer({
 			: null,
 	)
 	const doneRef = useRef(false)
+	// The whole reply so far, and which reply it is, to tell a new one from more of the same
+	const replyRef = useRef({ text: initialContent ?? '', id: 0 })
 	const rafRef = useRef<number | null>(null)
 
 	const [nodes, setNodes] = useState<ASTNode[]>(seed?.nodes ?? [])
@@ -78,6 +83,11 @@ export function useRenderer({
 		seed?.meta ?? { errors: [], nodeCount: 0, isComplete: true },
 	)
 	const [isStreaming, setIsStreaming] = useState(seed !== null && initialStreaming)
+
+	const show = useCallback((next: ASTNode[]) => {
+		replyIds.set(next, replyRef.current.id)
+		setNodes(next)
+	}, [])
 
 	const getParser = useCallback(() => {
 		if (!parserRef.current) {
@@ -104,6 +114,7 @@ export function useRenderer({
 				setIsStreaming(true)
 			}
 			getParser().write(chunk)
+			replyRef.current.text += chunk
 
 			// Schedule a render for the next frame if one isn't already pending.
 			// This guarantees at most one React update per frame (~60fps) regardless
@@ -113,12 +124,12 @@ export function useRenderer({
 					rafRef.current = null
 					const current = parserRef.current
 					if (!current) return
-					setNodes(current.getSnapshot())
+					show(current.getSnapshot())
 					setMeta(current.getMeta())
 				})
 			}
 		},
-		[getParser],
+		[getParser, show],
 	)
 
 	const done = useCallback(() => {
@@ -130,12 +141,12 @@ export function useRenderer({
 		parser.flush()
 		streamedTextRef.current = null
 		lastContentRef.current = null
-		setNodes([...parser.getNodes()])
+		show([...parser.getNodes()])
 		setMeta(parser.getMeta())
 		streamingRef.current = false
 		doneRef.current = true
 		setIsStreaming(false)
-	}, [getParser])
+	}, [getParser, show])
 
 	const replaceContent = useCallback(
 		(content: string, options?: ReplaceContentOptions) => {
@@ -148,6 +159,11 @@ export function useRenderer({
 				rafRef.current = null
 			}
 			doneRef.current = false
+			const reply = replyRef.current
+			// A finished text may be the streamed one, trimmed
+			const sameReply =
+				content.startsWith(reply.text) || (!streaming && reply.text.startsWith(content))
+			replyRef.current = { text: content, id: sameReply ? reply.id : reply.id + 1 }
 			const previous = streamedTextRef.current
 			if (previous !== null && parserRef.current && content.startsWith(previous)) {
 				if (content.length > previous.length)
@@ -169,10 +185,10 @@ export function useRenderer({
 				streamingRef.current = false
 				setIsStreaming(false)
 			}
-			setNodes(options?.streaming ? active.getSnapshot() : [...active.getNodes()])
+			show(options?.streaming ? active.getSnapshot() : [...active.getNodes()])
 			setMeta(active.getMeta())
 		},
-		[getParser],
+		[getParser, show],
 	)
 
 	const reset = useCallback(() => {
@@ -185,11 +201,12 @@ export function useRenderer({
 		lastContentRef.current = null
 		parserRef.current?.reset()
 		parserRef.current = null
-		setNodes([])
+		replyRef.current = { text: '', id: replyRef.current.id + 1 }
+		show([])
 		setMeta({ errors: [], nodeCount: 0, isComplete: true })
 		streamingRef.current = false
 		setIsStreaming(false)
-	}, [])
+	}, [show])
 
 	useEffect(() => {
 		if (isStreaming) return
@@ -204,6 +221,8 @@ export function useRenderer({
 	useEffect(() => {
 		return () => {
 			if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
+			// StrictMode runs this on mount too, and push() skips scheduling while it is set
+			rafRef.current = null
 		}
 	}, [])
 

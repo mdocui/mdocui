@@ -112,6 +112,30 @@ describe('generatePrompt', () => {
 		}
 	})
 
+	it('describes a prop that contains itself, and arrays of mixed types', () => {
+		const Node = z.object({
+			name: z.string(),
+			get kids() {
+				return z.array(Node)
+			},
+		})
+		const prompt = generatePrompt(
+			createRegistry([
+				defineComponent({
+					name: 'tree',
+					description: 'Tree',
+					props: z.object({
+						root: Node,
+						mixed: z.array(z.union([z.object({ id: z.number() }), z.string()])),
+					}),
+					children: 'none',
+				}),
+			]),
+		)
+		expect(prompt).toContain('root — {"name": string, "kids": object[]}')
+		expect(prompt).toContain('mixed — ({"id": number} | string)[]')
+	})
+
 	it('describes objects, so the model knows their fields', () => {
 		const registry = new ComponentRegistry().register(
 			defineComponent({

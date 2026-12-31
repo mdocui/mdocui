@@ -18,8 +18,9 @@ export class StreamingParser {
 	// Backticks: the run being read, and the length of the run that opened the current code
 	private tickRun = 0
 	private codeTicks = 0
-	// A component was found inside a code fence, so the fence is a mistake: drop its closing line
-	private strayFence = false
+	// A component was found inside this code fence, so the fence is a mistake: drop its closing
+	// line. Fences deeper than it belong to the component.
+	private strayFence: { ticks: number; depth: number } | null = null
 	private options: Required<ParserOptions>
 
 	constructor(options?: ParserOptions) {
@@ -165,7 +166,7 @@ export class StreamingParser {
 		this.errors = []
 		this.tickRun = 0
 		this.codeTicks = 0
-		this.strayFence = false
+		this.strayFence = null
 	}
 
 	private processToken(token: Token, out: ASTNode[]): void {
@@ -177,13 +178,17 @@ export class StreamingParser {
 		this.handleProse(this.endTickRun(), out)
 		// A tag we don't know, shown as code, is template syntax the reader should see.
 		// Known tags still render: models sometimes fence their components by mistake.
-		const inCode = this.codeTicks > 0 || (this.isInBody() && this.takesCode(this.currentFrame()))
+		const inCode =
+			this.codeTicks > 0 ||
+			this.strayFence !== null ||
+			(this.isInBody() && this.takesCode(this.currentFrame()))
 		if (inCode && !this.isKnown(token.name ?? '')) {
 			this.handleProse(this.trackCode(token.raw), out)
 			return
 		}
 		if (this.codeTicks >= 3 && !this.strayFence) {
-			this.strayFence = true
+			this.strayFence = { ticks: this.codeTicks, depth: this.fenceDepth() }
+			this.codeTicks = 0
 			this.dropFenceLine(out)
 		}
 
@@ -207,7 +212,7 @@ export class StreamingParser {
 			if (char === '`') {
 				this.tickRun++
 				// In a stray fence, wait to see whether this run closes it
-				if (!this.strayFence) kept += char
+				if (!this.atStrayFence()) kept += char
 				continue
 			}
 			kept += this.endTickRun(char) + char
@@ -222,17 +227,30 @@ export class StreamingParser {
 	private endTickRun(next = '\n'): string {
 		if (this.tickRun === 0) return ''
 		const run = this.tickRun
-		const held = this.strayFence ? '`'.repeat(run) : ''
 		this.tickRun = 0
-		if (this.codeTicks === 0) {
+		const stray = this.atStrayFence()
+		if (stray && run >= stray.ticks) {
+			this.strayFence = null
+			if (/\s/.test(next)) return ''
+			// Text right after the backticks, as in ```js, opens a fence instead
+			this.codeTicks = run
+		} else if (this.codeTicks === 0) {
 			this.codeTicks = run
 		} else if (run === this.codeTicks || (this.codeTicks >= 3 && run > this.codeTicks)) {
 			this.codeTicks = 0
-			this.strayFence = false
-			// Text right after the backticks, as in ```js, opens a fence instead
-			if (/\s/.test(next)) return ''
 		}
-		return held
+		return stray ? '`'.repeat(run) : ''
+	}
+
+	/** The stray fence, when backticks here could close it. */
+	private atStrayFence() {
+		return this.strayFence && this.fenceDepth() <= this.strayFence.depth ? this.strayFence : null
+	}
+
+	/** Open components, without a tag that takes no body: text after it is not inside it. */
+	private fenceDepth(): number {
+		const depth = this.bodyStack.length
+		return depth > 0 && this.options.voidTags.has(this.currentFrame().name) ? depth - 1 : depth
 	}
 
 	/** Remove a fence's opening line when nothing but blank space follows it. */
@@ -244,11 +262,17 @@ export class StreamingParser {
 				: this.completedNodes
 		const last = target[target.length - 1]
 		if (last?.type !== 'prose') return
-		const content = last.content.replace(/(^|\n)[ \t]*`{3,}[^\s`]*[ \t]*\n\s*$/, '$1')
-		if (content === last.content) return
+		// An earlier write may hold the start of the same text
+		const completed = this.completedNodes[this.completedNodes.length - 1]
+		const before =
+			target === out && out.length === 1 && completed?.type === 'prose' ? completed : null
+		const text = (before?.content ?? '') + last.content
+		const content = text.replace(/(^|\n)[ \t]*`{3,}[^\s`]*[ \t]*\n\s*$/, '$1')
+		if (content === text) return
 		target.pop()
+		if (before) this.completedNodes.pop()
 		// A new node: the old one may already be rendered
-		if (content.trim()) target.push({ type: 'prose', content })
+		if (content.trim()) (before ? this.completedNodes : target).push({ type: 'prose', content })
 	}
 
 	private handleProse(content: string, out: ASTNode[]): void {

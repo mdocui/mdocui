@@ -769,3 +769,23 @@ describe('code, tables and quotes in markdown', () => {
 		expect(el.textContent).toContain('Bye')
 	})
 })
+
+describe('a code fence around components', () => {
+	const src =
+		'{% button action="continue" label="A" /%}\n\n```\n{% button action="continue" label="B" /%}\n```\n'
+
+	it.each([1, 7, 20, src.length])('keeps every button in chunks of %i', (size) => {
+		const el = create()
+		for (let i = 0; i < src.length; i += size) el.push(src.slice(i, i + size))
+		el.done()
+		expect([...el.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['A', 'B'])
+		expect(el.querySelector('pre')).toBeNull()
+	})
+})
+
+it('keeps text fields inside their container', () => {
+	const el = create()
+	el.markup = '{% input name="a" /%}{% textarea name="b" /%}{% select name="c" options=["x"] /%}'
+	for (const field of el.querySelectorAll<HTMLElement>('input, textarea, select'))
+		expect(field.style.boxSizing).toBe('border-box')
+})

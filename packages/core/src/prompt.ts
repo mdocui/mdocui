@@ -124,27 +124,28 @@ interface ZodField {
 	_def: ZodDef
 }
 
-function resolveType(def: ZodDef): string {
+// `parents` are the objects around this type, so one that contains itself ends as "object"
+function resolveType(def: ZodDef, parents: ZodDef[] = []): string {
 	const type = (def.type as string) ?? ''
 
 	if (type === 'optional' || type === 'default') {
-		return resolveType(def.innerType?._def ?? {})
+		return resolveType(def.innerType?._def ?? {}, parents)
 	}
 
 	if (type === 'nullable') {
-		const inner = resolveType(def.innerType?._def ?? {})
+		const inner = resolveType(def.innerType?._def ?? {}, parents)
 		return inner ? `${inner} | null` : 'null'
 	}
 
 	// Unwrap preprocess/transform/pipe (e.g. ciEnum case-normalization, z.coerce.*)
 	if (type === 'pipe') {
 		const inner = def.out?._def
-		if (inner) return resolveType(inner)
+		if (inner) return resolveType(inner, parents)
 		return ''
 	}
 	if (type === 'effects') {
 		const inner = def.innerType?._def ?? def.schema?._def
-		if (inner) return resolveType(inner)
+		if (inner) return resolveType(inner, parents)
 		return ''
 	}
 
@@ -158,25 +159,30 @@ function resolveType(def: ZodDef): string {
 	}
 
 	if (type === 'union') {
-		return (def.options as ZodField[]).map((option) => resolveType(option._def)).join(' | ')
+		return (def.options as ZodField[])
+			.map((option) => resolveType(option._def, parents))
+			.join(' | ')
 	}
 
 	if (type === 'array') {
 		const inner = def.element?._def
 		if (!inner) return 'array'
-		const item = resolveType(inner)
-		return item.includes(' | ') && !item.startsWith('{') ? `(${item})[]` : `${item}[]`
+		const item = resolveType(inner, parents)
+		const isObject = inner.type === 'object' || inner.type === 'record'
+		return item.includes(' | ') && !isObject ? `(${item})[]` : `${item}[]`
 	}
 
 	// Keys are quoted because values are written as JSON
 	if (type === 'object') {
+		if (parents.includes(def)) return 'object'
 		const fields = Object.entries(def.shape as Record<string, ZodField>).map(
 			([key, field]) =>
-				`"${key}"${field.isOptional() ? '?' : ''}: ${resolveType(field._def) || 'any'}`,
+				`"${key}"${field.isOptional() ? '?' : ''}: ${resolveType(field._def, [...parents, def]) || 'any'}`,
 		)
 		return `{${fields.join(', ')}}`
 	}
-	if (type === 'record') return `{[key]: ${resolveType(def.valueType?._def ?? {}) || 'any'}}`
+	if (type === 'record')
+		return `{[key]: ${resolveType(def.valueType?._def ?? {}, parents) || 'any'}}`
 	if (type === 'literal') {
 		return (def.values as unknown[]).map((value) => JSON.stringify(value)).join(' | ')
 	}

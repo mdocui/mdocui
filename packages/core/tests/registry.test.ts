@@ -227,9 +227,19 @@ describe('object props', () => {
 		expect(reg.validate('code-block', code).props).toEqual({ code: '{"a":1}' })
 	})
 
-	it('still reports an object that does not fit', () => {
-		for (const text of ['owner={"id":"x"}', 'owner={nope}'])
-			expect(reg.validate('order', parseAttributes(text)).valid).toBe(false)
+	it.each([
+		['the field that is wrong', 'owner={"id":"x"}', /^owner\.id: /],
+		['only the other prop', 'owner={"id":7} note=5', /^note: /],
+		['text that is not JSON', 'owner={nope}', /^owner: .*expected object/],
+	])('reports %s', (_, text, message) => {
+		const { valid, errors } = reg.validate('order', parseAttributes(text))
+		expect(valid).toBe(false)
+		expect(errors).toEqual([expect.stringMatching(message)])
+	})
+
+	it('keeps the object when another prop is wrong', () => {
+		const attrs = parseAttributes('owner={"id":7} note=5')
+		expect(reg.validate('order', attrs).props).toEqual({ owner: { id: 7 }, note: 5 })
 	})
 })
 
@@ -244,7 +254,7 @@ describe('input min and max', () => {
 	})
 
 	it('explains what it expects for anything else', () => {
-		for (const min of ['tomorrow', '2027-02-30', ['a']])
+		for (const min of ['tomorrow', '2027-02-30', ['a'], '', false])
 			expect(bounds(min).errors).toEqual([
 				'min: Invalid input: expected a number, or a date like 2027-01-31',
 			])

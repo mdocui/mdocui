@@ -7,7 +7,9 @@ const flag = () =>
 
 /** An input's min or max: a number, or a date for type=date. */
 const BOUND_ERROR = 'Invalid input: expected a number, or a date like 2027-01-31'
-const bound = () => z.union([z.coerce.number(), z.iso.date(BOUND_ERROR)], { error: BOUND_ERROR })
+// Not z.coerce.number(), which reads "" and false as 0
+const numeric = z.preprocess((v) => (typeof v === 'string' && v.trim() ? Number(v) : v), z.number())
+const bound = () => z.union([numeric, z.iso.date(BOUND_ERROR)], { error: BOUND_ERROR })
 
 /** Case-insensitive enum — LLMs often output "Up" instead of "up". */
 function ciEnum<T extends [string, ...string[]]>(values: T) {
