@@ -38,7 +38,7 @@ Two types also changed, for code that uses them directly:
 - Web components: text fields no longer stick out of their container.
 - Numbered lists keep their numbers when something sits between the steps, instead of starting again at 1.
 
-## [0.11.0] - 2026-12-30
+## [0.11.0] - 2026-12-31
 
 This release adds a devtools panel for finding out why a reply looks wrong.
 
