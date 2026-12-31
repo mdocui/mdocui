@@ -124,6 +124,15 @@ interface ZodField {
 	_def: ZodDef
 }
 
+/** Zod runs a preprocess step to find out, and yours may not expect undefined. */
+function isOptional(field: ZodField): boolean {
+	try {
+		return field.isOptional()
+	} catch {
+		return false
+	}
+}
+
 // `parents` are the objects around this type, so one that contains itself ends as "object"
 function resolveType(def: ZodDef, parents: ZodDef[] = []): string {
 	const type = (def.type as string) ?? ''
@@ -177,7 +186,7 @@ function resolveType(def: ZodDef, parents: ZodDef[] = []): string {
 		if (parents.includes(def)) return 'object'
 		const fields = Object.entries(def.shape as Record<string, ZodField>).map(
 			([key, field]) =>
-				`"${key}"${field.isOptional() ? '?' : ''}: ${resolveType(field._def, [...parents, def]) || 'any'}`,
+				`"${key}"${isOptional(field) ? '?' : ''}: ${resolveType(field._def, [...parents, def]) || 'any'}`,
 		)
 		return `{${fields.join(', ')}}`
 	}
@@ -228,7 +237,7 @@ function formatComponent(def: ComponentDefinition): string {
 	for (const [name, field] of Object.entries(shape)) {
 		const desc = (field as { description?: string }).description ?? ''
 		const typeStr = resolveType(field._def)
-		const opt = field.isOptional() ? ' (optional)' : ''
+		const opt = isOptional(field) ? ' (optional)' : ''
 		const typeHint = typeStr ? ` — ${typeStr}` : ''
 		lines.push(`  ${name}${typeHint}: ${desc}${opt}`)
 	}
@@ -245,7 +254,7 @@ function formatComponentCompact(def: ComponentDefinition): string {
 	const props = Object.entries(shape)
 		.map(([name, field]) => {
 			const type = resolveType(field._def)
-			const opt = field.isOptional() ? '?' : ''
+			const opt = isOptional(field) ? '?' : ''
 			return `${name}${opt}${type ? `(${type})` : ''}`
 		})
 		.join(' ')

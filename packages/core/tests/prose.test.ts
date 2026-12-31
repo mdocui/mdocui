@@ -169,11 +169,14 @@ describe('parseBlocks', () => {
 		])
 	})
 
-	it.each(['>', '> ', '>  ', '>\t'])('flattens nested quotes written with %j', (mark) => {
-		expect(parseBlocks(`${mark.repeat(5000)}  x`)).toEqual([
-			{ type: 'quote', content: expect.stringMatching(/^\s*x$/) },
-		])
-	})
+	it.each(['>', '> ', '>  ', '>\t', '>\u00a0'])(
+		'flattens nested quotes written with %j',
+		(mark) => {
+			expect(parseBlocks(`${mark.repeat(5000)}  x`)).toEqual([
+				{ type: 'quote', content: expect.stringMatching(/^\s*x$/) },
+			])
+		},
+	)
 
 	it('returns nothing for empty or whitespace-only content', () => {
 		expect(parseBlocks('')).toEqual([])

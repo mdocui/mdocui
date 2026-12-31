@@ -509,6 +509,11 @@ describe('template code shown as code', () => {
 
 	it.each([
 		['the fence around it', 'Hi\n```\n{% card %}x{% /card %}\n```\nBye', ['Hi\n', '\n\nBye']],
+		[
+			'a title and Windows line endings',
+			'```md title="x"\r\n{% card %}x{% /card %}\r\n```\r\nBye',
+			['\r\n\r\nBye'],
+		],
 		['a language too', '```md\n{% card %}x{% /card %}\n```\n\nBye', ['\n\n\nBye']],
 		['only the closing line after real code', '```\na\n{% card /%}\n```\nb', ['```\na\n', '\n\nb']],
 		['not a later fence', '```\n{% card /%}\n```\n```js\na\n```', ['\n\n```js\na\n```']],
@@ -559,6 +564,14 @@ describe('code written as the body of a code-block', () => {
 		p.flush()
 		return { nodes: p.getNodes(), errors: p.getMeta().errors }
 	}
+
+	it('keeps a fence written in the body when the whole component is fenced', () => {
+		const { nodes } = parse('```\n{% code-block %}\n```js\na\n```\n{% /code-block %}\n```\nBye')
+		expect(nodes).toMatchObject([
+			{ props: { code: '```js\na\n```' } },
+			{ type: 'prose', content: '\n\nBye' },
+		])
+	})
 
 	it('becomes the code prop, keeping indentation and template tags', () => {
 		const { nodes, errors } = parse(

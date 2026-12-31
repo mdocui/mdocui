@@ -126,6 +126,7 @@ describe('generatePrompt', () => {
 					description: 'Tree',
 					props: z.object({
 						root: Node,
+						mode: z.object({ m: z.preprocess((v) => (v as string).toLowerCase(), z.string()) }),
 						mixed: z.array(z.union([z.object({ id: z.number() }), z.string()])),
 					}),
 					children: 'none',
@@ -133,6 +134,7 @@ describe('generatePrompt', () => {
 			]),
 		)
 		expect(prompt).toContain('root — {"name": string, "kids": object[]}')
+		expect(prompt).toContain('mode — {"m": string}')
 		expect(prompt).toContain('mixed — ({"id": number} | string)[]')
 	})
 

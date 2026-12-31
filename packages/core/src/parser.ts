@@ -250,7 +250,9 @@ export class StreamingParser {
 	/** Open components, without a tag that takes no body: text after it is not inside it. */
 	private fenceDepth(): number {
 		const depth = this.bodyStack.length
-		return depth > 0 && this.options.voidTags.has(this.currentFrame().name) ? depth - 1 : depth
+		if (depth === 0) return 0
+		const frame = this.currentFrame()
+		return this.options.voidTags.has(frame.name) && !this.takesCode(frame) ? depth - 1 : depth
 	}
 
 	/** Remove a fence's opening line when nothing but blank space follows it. */
@@ -267,7 +269,7 @@ export class StreamingParser {
 		const before =
 			target === out && out.length === 1 && completed?.type === 'prose' ? completed : null
 		const text = (before?.content ?? '') + last.content
-		const content = text.replace(/(^|\n)[ \t]*`{3,}[^\s`]*[ \t]*\n\s*$/, '$1')
+		const content = text.replace(/(^|\n)[ \t]*`{3,}[^\n`]*\n\s*$/, '$1')
 		if (content === text) return
 		target.pop()
 		if (before) this.completedNodes.pop()
