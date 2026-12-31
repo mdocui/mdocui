@@ -68,7 +68,7 @@ const { nodes, meta, isStreaming, push, done, reset } = useRenderer({ components
 | `meta` | `ParseMeta` | Parse errors, node count, completion status |
 | `isStreaming` | `boolean` | `true` between the first `push` and `done` |
 | `push(chunk)` | `(chunk: string) => void` | Feed a text chunk from the LLM stream. Renders are batched via requestAnimationFrame for efficient updates. |
-| `replaceContent(content, options?)` | `(content: string, options?: ReplaceContentOptions) => void` | Replace all content at once. Pass `{ streaming: true }` to keep shimmer/pendingTag active (for AG-UI style transports that provide accumulated content). Call `done()` when finished. |
+| `replaceContent(content, options?)` | `(content: string, options?: ReplaceContentOptions) => void` | Replace all content at once. Pass `{ streaming: true }` to keep shimmer/pendingTag active (for AG-UI style transports that provide accumulated content). Call `done()` when finished. If you change the text of a finished reply, other than adding to the end, it counts as a new reply and its forms start empty. |
 | `done()` | `() => void` | Signal the stream has ended; flushes the parser and performs final render |
 | `reset()` | `() => void` | Clear all state for a new conversation turn |
 

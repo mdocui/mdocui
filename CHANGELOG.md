@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.12.0] - 2027-01-01
+## [0.12.0] - 2026-12-31
 
 This release shows more of the markdown AI models write, and tells you when something is set up wrong.
 

@@ -1,5 +1,5 @@
 import { act, fireEvent, render } from '@testing-library/react'
-import { StrictMode, useEffect } from 'react'
+import { StrictMode, useEffect, useLayoutEffect } from 'react'
 import { expect, it } from 'vitest'
 import { Renderer } from '../src/renderer'
 import { type UseRendererReturn, useRenderer } from '../src/use-renderer'
@@ -31,6 +31,19 @@ it('keeps typed text and focus when the reply finishes', async () => {
 	expect(document.activeElement).toBe(input)
 })
 
+it('keeps typed text when the text is edited while it streams', async () => {
+	const { container } = render(<App />)
+	const show = (text: string, streaming: boolean) =>
+		act(async () => api.replaceContent(text, { streaming }))
+	await show(`${form('f')}\n\nHel▍`, true)
+	const input = container.querySelector('input') as HTMLInputElement
+	fireEvent.change(input, { target: { value: 'hello' } })
+	await show(`${form('f')}\n\nHello▍`, true)
+	await show(`${form('f')}\n\nHello.`, false)
+	expect(container.querySelector('input')).toBe(input)
+	expect(input.value).toBe('hello')
+})
+
 it('starts a new reply with a fresh form', async () => {
 	const { container } = render(<App />)
 	await act(async () => api.replaceContent(form('one')))
@@ -42,6 +55,13 @@ it('starts a new reply with a fresh form', async () => {
 	await submit(container)
 	await act(async () => {
 		api.reset()
+		api.replaceContent(form('two'))
+	})
+	expect(submitted(container)).toBe(false)
+
+	await submit(container)
+	await act(async () => {
+		api.replaceContent('')
 		api.replaceContent(form('two'))
 	})
 	expect(submitted(container)).toBe(false)
@@ -62,10 +82,17 @@ it('keeps a submitted form when the same reply is passed again', async () => {
 	}
 })
 
-it('shows text pushed while mounting in StrictMode', async () => {
+it.each([
+	['an effect', useEffect],
+	['a layout effect', useLayoutEffect],
+])('shows text pushed once from %s in StrictMode', async (_, useMountEffect) => {
+	let pushed = false
 	function Mounting() {
 		const { nodes, push } = useRenderer()
-		useEffect(() => push('Hi '), [push])
+		useMountEffect(() => {
+			if (!pushed) push('Hi ')
+			pushed = true
+		}, [push])
 		return <Renderer nodes={nodes} />
 	}
 	const { container } = render(

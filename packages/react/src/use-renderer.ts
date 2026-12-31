@@ -119,6 +119,7 @@ export function useRenderer({
 			// Schedule a render for the next frame if one isn't already pending.
 			// This guarantees at most one React update per frame (~60fps) regardless
 			// of how fast tokens arrive, while always rendering the latest parser state.
+			// Not cancelled on unmount: StrictMode unmounts once on mount, which would lose the text.
 			if (rafRef.current === null) {
 				rafRef.current = requestAnimationFrame(() => {
 					rafRef.current = null
@@ -160,9 +161,12 @@ export function useRenderer({
 			}
 			doneRef.current = false
 			const reply = replyRef.current
-			// A finished text may be the streamed one, trimmed
+			// Text may be edited while it streams, such as a cursor at the end, and trimmed at the end
 			const sameReply =
-				content.startsWith(reply.text) || (!streaming && reply.text.startsWith(content))
+				content !== '' &&
+				(streamingRef.current ||
+					content.startsWith(reply.text) ||
+					(!streaming && reply.text.startsWith(content)))
 			replyRef.current = { text: content, id: sameReply ? reply.id : reply.id + 1 }
 			const previous = streamedTextRef.current
 			if (previous !== null && parserRef.current && content.startsWith(previous)) {
@@ -217,14 +221,6 @@ export function useRenderer({
 			)
 		}
 	}, [isStreaming, meta])
-
-	useEffect(() => {
-		return () => {
-			if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
-			// StrictMode runs this on mount too, and push() skips scheduling while it is set
-			rafRef.current = null
-		}
-	}, [])
 
 	return { nodes, meta, isStreaming, push, replaceContent, done, reset }
 }
