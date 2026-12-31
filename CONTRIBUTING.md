@@ -130,7 +130,7 @@ Every component must meet these before merge:
 
 - Keep PRs focused — one feature or fix per PR
 - Include tests for new functionality
-- Update relevant READMEs if adding user-facing features
+- For user-facing features, update the package README, and the guides in [mdocui.github.io](https://github.com/mdocui/mdocui.github.io), which mdocui.dev shows
 - All CI checks must pass (build, test, lint)
 - Open an issue first for large changes to discuss the approach
 

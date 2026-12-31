@@ -51,50 +51,6 @@ Review the pipeline before end of quarter.
 {% button action="send" label="Export as PDF" /%}
 ```
 
-## Syntax: Markdown + Markdoc Tags
-
-mdocUI combines two syntaxes in a single stream:
-
-- **[Markdown](https://commonmark.org/)** -- the universal prose format created by John Gruber (2004), standardized by [CommonMark](https://github.com/commonmark/commonmark-spec). Handles headings, bold, italic, lists, links, code blocks -- everything an LLM already knows how to write.
-- **[Markdoc](https://github.com/markdoc/markdoc) `{% %}` tags** -- the tag syntax from Stripe's Markdoc framework (2022, MIT). Markdoc extends Markdown with `{% %}` custom tags for structured content.
-
-mdocUI borrows **only the `{% %}` tag syntax** from Markdoc. We do not use Markdoc's parser, runtime, compiler, schema system, or config layer. We built our own streaming parser from scratch, purpose-built for token-by-token LLM output.
-
-### Tag forms
-
-Self-closing (no body):
-
-```
-{% tagname attr="value" /%}
-```
-
-With body content:
-
-```
-{% tagname attr="value" %}
-Body content here -- can include markdown or nested tags.
-{% /tagname %}
-```
-
-### Why `{% %}` works for streaming
-
-The character sequence `{%` has no meaning in standard markdown, so a streaming parser can spot a tag as it arrives.
-
-The LLM writes both markdown **and** component tags in the same response. The parser separates them into prose nodes and component nodes as tokens arrive.
-
-## Why mdocUI?
-
-Tags sit directly in the markdown, so text and UI stay in the order the model wrote them. There is no separate code block or JSON to parse.
-
-| | The model writes | Text and UI in one reply | Renderers |
-|---|---|---|---|
-| **mdocUI** | Markdown with `{% %}` tags | Yes, a tag goes anywhere in the text | React, web components |
-| [OpenUI](https://github.com/thesysdev/openui) | OpenUI Lang | Yes, with `inlineMode`: the UI goes in a fenced code block | React, React Native, Vue, Svelte, Angular, SwiftUI, Jetpack Compose |
-| [json-render](https://github.com/vercel-labs/json-render) | JSON patches | Yes, with inline mode: text first, then patches | React, React Native, Vue, Svelte, Solid |
-| [AI SDK](https://ai-sdk.dev/docs/ai-sdk-ui/generative-user-interfaces) | Text and tool calls | Yes, as separate message parts | React, Vue, Svelte, Angular |
-
-The [full comparison](https://mdocui.dev/docs/mdocui-vs-openui-json-render-and-ai-sdk) shows the same reply in each format and when to pick which.
-
 ## Packages
 
 | Package | Description | Status |
@@ -114,9 +70,7 @@ The [full comparison](https://mdocui.dev/docs/mdocui-vs-openui-json-render-and-a
 pnpm add @mdocui/core @mdocui/react
 ```
 
-### 1. Generate a system prompt
-
-`generatePrompt()` merges two layers into one prompt: the **library layer** (tag syntax, component signatures, composition rules — auto-generated from the registry) and your **app layer** (preamble, domain rules, examples). You never write syntax docs manually.
+On your server, generate the part of the system prompt that explains the tags and components:
 
 ```typescript
 import { createRegistry, defaultGroups, generatePrompt } from '@mdocui/core'
@@ -129,7 +83,7 @@ const systemPrompt = generatePrompt(registry, {
 // Pass systemPrompt to your LLM
 ```
 
-### 2. Render streamed output
+In the browser, render the reply as it streams in:
 
 ```tsx
 import { Renderer, useRenderer } from '@mdocui/react'
@@ -160,238 +114,35 @@ function Chat() {
 }
 ```
 
-### 3. Handle actions and errors
+The [quick start](https://mdocui.dev/docs/quick-start) covers form submits, links and errors.
 
-Every interactive component fires through a single `onAction` callback:
+## Documentation
 
-```typescript
-onAction={(event) => {
-  switch (event.type) {
-    case 'send':
-      // Post event.text as the user's next message
-      break
-    case 'form_submit':
-      // event.formState has all field values
-      break
-    case 'link_click':
-      // event.href has the URL, when the link has one
-      break
-  }
-}}
+- [Syntax](https://mdocui.dev/docs/syntax): how markdown and `{% %}` tags work together
+- [Components](https://mdocui.dev/docs/components): the built-in components
+- [Custom components](https://mdocui.dev/docs/custom-components): add your own, replace a built-in, or style with Tailwind
+- [Devtools](https://mdocui.dev/docs/devtools): find out why a reply looks wrong, or try it in the [playground](https://mdocui.dev/playground)
+- [Architecture](https://mdocui.dev/docs/architecture): how a stream becomes UI
+- [Comparison](https://mdocui.dev/docs/mdocui-vs-openui-json-render-and-ai-sdk): mdocUI, OpenUI, json-render and AI SDK side by side
+- [Examples](https://github.com/mdocui/examples): the code behind the demos
+- [Roadmap](https://mdocui.dev/docs#roadmap): what is planned
+
+Each package README lists its full API.
+
+## For AI Agents
+
+[SKILL.md](SKILL.md) teaches a coding agent to use mdocUI. To install it as a Claude Code skill:
+
+```bash
+mkdir -p .claude/skills/mdocui
+curl -o .claude/skills/mdocui/SKILL.md https://raw.githubusercontent.com/mdocui/mdocui/main/SKILL.md
 ```
 
-Catch component rendering errors with `onError`:
-
-```typescript
-onError={(event) => {
-  console.error(`${event.componentName} failed to render:`, event.error)
-  // event.props contains the props that caused the error
-}}
-```
-
-### 4. Find out why a reply looks wrong
-
-Add the [devtools](https://mdocui.dev/docs/devtools) panel while you develop. It shows the parsed tree, errors and wrong props, and replays a reply chunk by chunk. You can try it in the [playground](https://mdocui.dev/playground).
-
-## Custom Components
-
-Every component receives `ComponentProps` and can be swapped:
-
-```typescript
-interface ComponentProps<P = Record<string, unknown>> {
-  name: string
-  props: P
-  children?: React.ReactNode
-  className?: string
-  onAction: ActionHandler
-  isStreaming: boolean
-  isOpen: boolean        // true until the component's closing tag arrives
-}
-```
-
-Props are checked against the component's schema before they reach your component. Valid props arrive parsed, with values coerced (`"3"` becomes `3`) and defaults filled in. Invalid props still render, as the raw values the model wrote, and the renderer logs a warning once the stream ends.
-
-### Add your own components
-
-Define a component once: the schema the model is prompted with and the React
-component that renders it, with props typed from the schema.
-
-```tsx
-// definitions.ts: imports only @mdocui/core, so server code can use it
-import { defineComponent } from '@mdocui/core'
-import { z } from 'zod'
-
-export const weather = defineComponent({
-  name: 'weather',
-  description: 'Current weather for a city',
-  props: z.object({ city: z.string(), tempC: z.number() }),
-  children: 'none',
-})
-```
-
-```ts
-// Server: the prompt includes the built-ins plus yours
-import { createRegistry, generatePrompt } from '@mdocui/core'
-import { weather } from './definitions'
-
-const systemPrompt = generatePrompt(createRegistry([weather]))
-```
-
-```tsx
-// Client: pair the definition with its renderer; props are typed from the schema
-import { component, Renderer, useRenderer } from '@mdocui/react'
-import { weather } from './definitions'
-
-const components = [
-  component(weather, ({ props }) => <p>{props.city}: {props.tempC}°C</p>),
-]
-
-const { nodes } = useRenderer({ components })
-<Renderer nodes={nodes} components={components} />
-```
-
-Keep the list at module level, outside your React component. A list created during render is new every time, so your components remount and users lose what they typed in them.
-
-### Override built-in components
-
-Pass a built-in's name to `component()` to restyle it:
-
-```tsx
-const components = [
-  component('button', MyButton),     // swap just the button
-  component('card', MyShadcnCard),   // use your shadcn card
-]
-
-<Renderer nodes={nodes} components={components} />
-```
-
-### Tailwind / className support
-
-Pass per-component classes via `classNames`, keyed by tag name (`'button-group'`, `'code-block'`):
-
-```tsx
-<Renderer
-  nodes={nodes}
-  classNames={{
-    button: 'bg-blue-500 hover:bg-blue-600 text-white rounded-lg px-4 py-2',
-    card: 'border border-gray-200 rounded-xl p-6 shadow-sm',
-    callout: 'border-l-4 pl-4 py-3',
-    'code-block': 'rounded-md bg-zinc-900 text-zinc-100',
-  }}
-/>
-```
-
-### Bring your own components entirely
-
-```tsx
-import { buttonEvent } from '@mdocui/core'
-import { component } from '@mdocui/react'
-
-const shadcnComponents = [
-  component('button', ({ props, onAction }) => (
-    <Button onClick={() => onAction(buttonEvent(props, String(props.action), String(props.label)))}>
-      {String(props.label)}
-    </Button>
-  )),
-  component('card', ({ props, children }) => (
-    <Card><CardHeader>{String(props.title)}</CardHeader><CardContent>{children}</CardContent></Card>
-  )),
-]
-
-<Renderer nodes={nodes} components={shadcnComponents} />
-```
-
-`buttonEvent(props, action, label)` builds the event a built-in button would fire: `send` for `action="send"`, otherwise `button_click` with any extra props as `params`.
+[llms.txt](https://mdocui.dev/llms.txt) is a short summary of the project for AI tools.
 
 ## Upgrading from 0.8
 
-**Components are a list built with `component()`.** `defaultComponents`, `ComponentMap`, `createDefaultRegistry`, the `registry` option of `useRenderer` and the `registry` prop of `Renderer` are gone. The built-ins are always included; a component with a built-in's name replaces it.
-
-```tsx
-// 0.8
-import { createDefaultRegistry, defaultComponents, Renderer, useRenderer } from '@mdocui/react'
-
-const registry = createDefaultRegistry()
-const { nodes } = useRenderer({ registry })
-<Renderer nodes={nodes} components={{ ...defaultComponents, button: MyButton }} />
-
-// 0.9
-import { component, Renderer, useRenderer } from '@mdocui/react'
-
-const components = [component('button', MyButton)]
-const { nodes } = useRenderer({ components })
-<Renderer nodes={nodes} components={components} />
-```
-
-**Build prompt registries with `createRegistry()` from `@mdocui/core`.** It returns the built-ins plus the definitions you pass. `ComponentRegistry` and `registerAll` still work if you need a registry without the built-ins.
-
-```ts
-// 0.8
-const registry = new ComponentRegistry()
-registry.registerAll(allDefinitions)
-registry.register(weather)
-
-// 0.9
-const registry = createRegistry([weather])
-```
-
-**`ActionEvent` is a union; narrow on `type`.** `tagName` is gone, and each event carries only its own fields. A button with `action="send"` fires a `send` event whose `text` is the button's label. Regenerate your system prompt so the model writes `action="send"` buttons.
-
-```ts
-// 0.8
-if (event.action === 'continue') sendMessage(event.label)
-
-// 0.9
-if (event.type === 'send') sendMessage(event.text)
-```
-
-| Event | Fields |
-|-------|--------|
-| `button_click` | `action`, `label`, `params?` |
-| `form_submit` | `action`, `formName`, `formState` |
-| `select_change` | `action`, `name`, `value` |
-| `link_click` | `action`, `label`, `href?` |
-| `send` | `text` |
-
-**Custom buttons fire events with `buttonEvent()`.**
-
-```tsx
-// 0.8
-onAction({ type: 'button_click', action: props.action, label: props.label, tagName: 'button' })
-
-// 0.9
-import { buttonEvent } from '@mdocui/core'
-onAction(buttonEvent(props, String(props.action), String(props.label)))
-```
-
-**Components receive validated props.** Props are parsed against the schema (coerced, defaults filled) before rendering; invalid props are passed through raw. `ComponentProps` gains `isOpen`, and takes a type parameter for the props.
-
-## Architecture
-
-| Layer | Role |
-|-------|------|
-| **Tokenizer** | Character-by-character lexer, tracks `IN_PROSE` / `IN_TAG` / `IN_STRING` states |
-| **StreamingParser** | Buffers incomplete tags, merges prose, emits `ASTNode[]` |
-| **ComponentRegistry** | Validates tag names and props via Zod schemas |
-| **Renderer** | Maps AST nodes to React components with error boundaries and animations |
-
-The core is framework-agnostic. `@mdocui/react` is one adapter — Vue, Svelte, and Angular adapters can follow the same pattern.
-
-## Available Components
-
-### Layout
-`stack` `grid` `card` `divider` `accordion` `tabs` `tab`
-
-### Interactive
-`button` `button-group` `input` `textarea` `select` `checkbox` `toggle` `form`
-
-### Data
-`chart` `table` `stat` `progress`
-
-### Content
-`callout` `badge` `image` `code-block` `link`
-
-All components render theme-neutral semantic HTML with `data-mdocui-*` attributes. They use `currentColor` and `inherit` — no hardcoded colors. They adapt to any light or dark theme automatically. Style them with CSS, Tailwind `classNames`, or swap in your own components entirely.
+See the [upgrade guide](https://mdocui.dev/docs/upgrading). The [changelog](CHANGELOG.md) lists the changes in each version.
 
 ## Development
 
@@ -421,45 +172,6 @@ Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for the full g
 3. Make your changes with tests
 4. Run `pnpm test && pnpm lint`
 5. Open a pull request
-
-## For AI Agents
-
-- [SKILL.md](SKILL.md) — implementation guide for AI coding agents
-- [llms.txt](https://mdocui.dev/llms.txt) — machine-readable project summary for LLM crawlers
-
-**Install as a Claude Code skill:**
-
-Project-level (current project only):
-```bash
-mkdir -p .claude/skills/mdocui
-curl -o .claude/skills/mdocui/SKILL.md https://raw.githubusercontent.com/mdocui/mdocui/main/SKILL.md
-```
-
-Personal (available in all your projects):
-```bash
-mkdir -p ~/.claude/skills/mdocui
-curl -o ~/.claude/skills/mdocui/SKILL.md https://raw.githubusercontent.com/mdocui/mdocui/main/SKILL.md
-```
-
-Then invoke with `/mdocui` in Claude Code.
-
-## Roadmap
-
-**Renderers**
-- `@mdocui/vue` — Vue 3 renderer
-- `@mdocui/svelte` — Svelte 5 renderer
-- `@mdocui/solid` — SolidJS renderer
-
-**Integrations**
-- `@mdocui/nextjs` — App Router helpers, RSC-safe imports, route handler template
-
-**Developer tools**
-- VS Code extension — syntax highlighting and autocomplete for `{% %}` tags
-
-**Milestone**
-- v1.0.0 — stable API, frozen component props, CHANGELOG
-
-Have an idea? [Open a suggestion issue](https://github.com/mdocui/mdocui/issues/new?labels=enhancement&title=Suggestion:+).
 
 ## License
 
