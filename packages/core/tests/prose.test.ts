@@ -160,6 +160,15 @@ describe('parseBlocks', () => {
 		expect(performance.now() - start).toBeLessThan(1000)
 	})
 
+	it('stays fast on a fence line full of tabs', () => {
+		const start = performance.now()
+		parseBlocks(`\`\`\`${'\t'.repeat(100_000)}\``)
+		expect(performance.now() - start).toBeLessThan(1000)
+		expect(parseBlocks('``` \t js\na\n```')).toEqual([
+			{ type: 'code', content: 'a', language: 'js' },
+		])
+	})
+
 	it.each(['>', '> ', '>  ', '>\t'])('flattens nested quotes written with %j', (mark) => {
 		expect(parseBlocks(`${mark.repeat(5000)}  x`)).toEqual([
 			{ type: 'quote', content: expect.stringMatching(/^\s*x$/) },

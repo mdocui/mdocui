@@ -36,7 +36,7 @@ const UL_RE = /^[-*][ \t]+(\S.*)$/
 // Matches ordered list items: one or more digits, then '.' or ')', followed by space/tab, then non-whitespace content
 const OL_RE = /^(\d+)[.)][ \t]+(\S.*)$/
 // Matches a code fence's opening line: three or more backticks, then an optional language
-const FENCE_RE = /^(`{3,})[ \t]*([^`]*)$/
+const FENCE_RE = /^(`{3,})([^`]*)$/
 // Matches the line under a table's headers, such as | --- | :-: |
 const TABLE_RULE_RE = /^\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)*\|?$/
 // shortcut: nested quotes are flattened to one level, so deep nesting can't exhaust the stack
@@ -171,7 +171,7 @@ export function parseBlocks(content: string): ProseBlock[] {
 			}
 			i++
 			const block: ProseBlock = { type: 'code', content: code.join('\n') }
-			const language = fenceMatch[2].split(/\s/)[0]
+			const language = fenceMatch[2].trim().split(/\s/)[0]
 			if (language) block.language = language
 			blocks.push(block)
 			continue
