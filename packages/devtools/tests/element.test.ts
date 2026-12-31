@@ -177,3 +177,28 @@ describe('mdoc-devtools', () => {
 		expect(root.querySelector('img, b')).toBeNull()
 	})
 })
+
+describe('position', () => {
+	const corner = () => root.querySelectorAll('style')[1].textContent
+	const select = () => root.querySelector('.position select') as HTMLSelectElement
+
+	beforeEach(() => localStorage.clear())
+
+	it('follows the attribute, and falls back to the bottom right', () => {
+		expect(corner()).toBe(':host { bottom: 16px; right: 16px; }')
+		el.setAttribute('position', 'top-left')
+		expect(corner()).toBe(':host { top: 16px; left: 16px; }')
+		expect(select().value).toBe('top-left')
+		el.setAttribute('position', 'middle')
+		expect(select().value).toBe('bottom-right')
+	})
+
+	it('remembers a corner picked in the panel, over the attribute', () => {
+		select().value = 'bottom-left'
+		select().dispatchEvent(new Event('change'))
+		expect(corner()).toBe(':host { bottom: 16px; left: 16px; }')
+		document.body.innerHTML = '<mdoc-devtools position="top-right"></mdoc-devtools>'
+		root = document.querySelector('mdoc-devtools')?.shadowRoot as ShadowRoot
+		expect(corner()).toBe(':host { bottom: 16px; left: 16px; }')
+	})
+})
