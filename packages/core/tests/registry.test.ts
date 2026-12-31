@@ -208,6 +208,16 @@ describe('Coercion in built-in definitions', () => {
 	})
 })
 
+describe('Registry error messages', () => {
+	it('names the prop, or gives only the message when the rule covers several', () => {
+		const reg = createRegistry()
+		expect(reg.validate('stat', { value: '1' }).errors[0]).toMatch(/^label: /)
+		expect(reg.validate('input', { name: 'a', minLength: 5, maxLength: 2 }).errors).toEqual([
+			'minLength must be <= maxLength',
+		])
+	})
+})
+
 describe('Registry coerce mode', () => {
 	it('falls back to raw props on validation failure when coerce=true', () => {
 		const reg = new ComponentRegistry({ coerce: true })

@@ -129,6 +129,25 @@ describe('mdoc-devtools', () => {
 		expect(root.querySelector('.props')?.textContent).toBe(' label="A" value=Infinity')
 	})
 
+	it('shows wrong props beside the component, once it has closed', () => {
+		const invalid = () => [...root.querySelectorAll('.invalid')].map((e) => e.textContent)
+		el.push('{% card title=5 %}{% chart type="pizza" labels=["A"] values=[1] /%}{% stat label="A"')
+		expect(invalid()).toEqual([expect.stringMatching(/^type: Invalid option/)])
+		expect(field('Invalid props')).toBe('1')
+
+		el.push(' value="1" /%}{% /card %}')
+		expect(root.querySelector('.body summary .invalid')?.textContent).toMatch(/^title: /)
+		expect(field('Invalid props')).toBe('2')
+		expect(field('Errors')).toBe('0')
+	})
+
+	it('accepts a code-block whose code comes from its body', () => {
+		el.push('{% code-block %}\nlet a')
+		expect(field('Invalid props')).toBe('0')
+		el.push(' = 1\n{% /code-block %}')
+		expect(field('Invalid props')).toBe('0')
+	})
+
 	it('lists parse errors, and clears them on reset', () => {
 		el.push('{% nope /%}{% card title="x" %}')
 		el.done()
@@ -156,5 +175,30 @@ describe('mdoc-devtools', () => {
 		el.push('<img src=x onerror=alert(1)>{% card title="<b>x</b>" %}a{% /card %}')
 		el.done()
 		expect(root.querySelector('img, b')).toBeNull()
+	})
+})
+
+describe('position', () => {
+	const corner = () => root.querySelectorAll('style')[1].textContent
+	const select = () => root.querySelector('.position select') as HTMLSelectElement
+
+	beforeEach(() => localStorage.clear())
+
+	it('follows the attribute, and falls back to the bottom right', () => {
+		expect(corner()).toBe(':host { bottom: 16px; right: 16px; }')
+		el.setAttribute('position', 'top-left')
+		expect(corner()).toBe(':host { top: 16px; left: 16px; }')
+		expect(select().value).toBe('top-left')
+		el.setAttribute('position', 'middle')
+		expect(select().value).toBe('bottom-right')
+	})
+
+	it('remembers a corner picked in the panel, over the attribute', () => {
+		select().value = 'bottom-left'
+		select().dispatchEvent(new Event('change'))
+		expect(corner()).toBe(':host { bottom: 16px; left: 16px; }')
+		document.body.innerHTML = '<mdoc-devtools position="top-right"></mdoc-devtools>'
+		root = document.querySelector('mdoc-devtools')?.shadowRoot as ShadowRoot
+		expect(corner()).toBe(':host { bottom: 16px; left: 16px; }')
 	})
 })

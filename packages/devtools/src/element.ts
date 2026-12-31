@@ -8,7 +8,7 @@ import { Replay } from './replay'
 import { Tree } from './tree'
 
 const STYLES = `
-:host { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; font: 12px/1.6 ui-monospace, Menlo, Consolas, monospace; text-align: start; }
+:host { position: fixed; z-index: 2147483647; font: 12px/1.6 ui-monospace, Menlo, Consolas, monospace; text-align: start; }
 :host([hidden]) { display: none; }
 /* Not on :host, where a page reset such as Tailwind's would win */
 .panel { border: 1px solid GrayText; border-radius: 6px; background: Canvas; color: CanvasText; }
@@ -27,17 +27,22 @@ summary { cursor: pointer; }
 .open { font-style: italic; }
 .errors { margin-bottom: 8px; padding-left: 8px; border-left: 3px solid; }
 .errors:empty { display: none; }
+.invalid { display: block; padding-left: 8px; border-left: 3px solid; }
 fieldset { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 8px; padding: 0; border: 0; min-width: 0; }
 button, select { font: inherit; }
 input { flex: 1; min-width: 100px; }
+.position { display: block; margin-top: 8px; }
 `
+
+const CORNERS = ['bottom-right', 'bottom-left', 'top-right', 'top-left']
+const STORAGE_KEY = 'mdocui-devtools-position'
 
 // Lets the package be imported during a server render, where there is no DOM
 const Base = typeof HTMLElement === 'undefined' ? (class {} as typeof HTMLElement) : HTMLElement
 
 /**
  * A panel, floating over the page, showing what the parser made of a reply: the tree, its state and its
- * errors. Feed it the same chunks as the renderer.
+ * errors. Feed it the same chunks as the renderer. Set `position` to move it to another corner.
  */
 export class MdocDevtoolsElement extends Base {
 	private parser: StreamingParser | null = null
@@ -47,11 +52,15 @@ export class MdocDevtoolsElement extends Base {
 	private status: 'idle' | 'streaming' | 'done' = 'idle'
 	private state = document.createElement('dl')
 	private errors = document.createElement('ul')
-	private tree = new Tree()
+	private tree = new Tree(({ name, props }) =>
+		this.registry.has(name) ? this.registry.validate(name, props).errors : [],
+	)
 	private replay = new Replay(
 		() => this.createParser(),
 		() => this.render(),
 	)
+	private corner = document.createElement('style')
+	private cornerSelect = document.createElement('select')
 	// The parser whose errors are listed
 	private listed: StreamingParser | null = null
 
@@ -69,11 +78,23 @@ export class MdocDevtoolsElement extends Base {
 		title.textContent = 'mdocUI devtools'
 		const body = document.createElement('div')
 		body.className = 'body'
-		body.append(this.replay.el, this.state, this.errors, this.tree.el)
+		this.cornerSelect.append(...CORNERS.map((name) => new Option(name.replace('-', ' '), name)))
+		this.cornerSelect.addEventListener('change', () => this.saveCorner())
+		const position = document.createElement('label')
+		position.className = 'position'
+		position.append('Position ', this.cornerSelect)
+		body.append(this.replay.el, this.state, this.errors, this.tree.el, position)
 		panel.append(title, body)
 		// A shadow root keeps page styles out of the panel
-		this.attachShadow({ mode: 'open' }).append(style, panel)
+		this.attachShadow({ mode: 'open' }).append(style, this.corner, panel)
+		this.placePanel()
 		this.render()
+	}
+
+	static observedAttributes = ['position']
+
+	attributeChangedCallback(): void {
+		this.placePanel()
 	}
 
 	disconnectedCallback(): void {
@@ -150,10 +171,30 @@ export class MdocDevtoolsElement extends Base {
 		this.tree.update([])
 	}
 
+	/** The corner picked in the panel wins over the attribute, until storage is cleared. */
+	private placePanel(picked = savedCorner()): void {
+		const corner = [picked, this.getAttribute('position')].find((c) => c && CORNERS.includes(c))
+		const [y, x] = (corner ?? CORNERS[0]).split('-')
+		// Not on the element itself, where it would differ from server-rendered HTML
+		this.corner.textContent = `:host { ${y}: 16px; ${x}: 16px; }`
+		this.cornerSelect.value = `${y}-${x}`
+	}
+
+	private saveCorner(): void {
+		const corner = this.cornerSelect.value
+		try {
+			localStorage.setItem(STORAGE_KEY, corner)
+		} catch {
+			// Storage is blocked: the corner still changes, until the page reloads
+		}
+		this.placePanel(corner)
+	}
+
 	private render(): void {
 		const parser = this.replay.parser ?? this.parser
 		const meta: ParseMeta = parser?.getMeta() ?? { errors: [], nodeCount: 0, isComplete: true }
 		const nodes = parser?.getSnapshot() ?? []
+		this.tree.update(nodes)
 		const state: [string, string | number | undefined][] = [
 			['Status', this.replay.parser ? this.replay.status : this.status],
 			['Nodes', nodes.length],
@@ -161,6 +202,7 @@ export class MdocDevtoolsElement extends Base {
 			['Reading', meta.pendingTag],
 			['Buffered', meta.bufferLength],
 			['Errors', meta.errors.length],
+			['Invalid props', this.tree.el.getElementsByClassName('invalid').length],
 		]
 		this.state.replaceChildren(
 			...state.filter(([, value]) => value !== undefined).map(([k, v]) => field(k, String(v))),
@@ -173,7 +215,14 @@ export class MdocDevtoolsElement extends Base {
 			item.textContent = `${error.code}: ${error.message}`
 			this.errors.append(item)
 		}
-		this.tree.update(nodes)
+	}
+}
+
+function savedCorner(): string | null {
+	try {
+		return localStorage.getItem(STORAGE_KEY)
+	} catch {
+		return null
 	}
 }
 

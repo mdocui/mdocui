@@ -95,8 +95,9 @@ export class ComponentRegistry {
 			return { valid: true, errors: [], props: result.data as Record<string, unknown> }
 		}
 
-		const errors = result.error.issues.map(
-			(issue: z.ZodIssue) => `${issue.path.join('.')}: ${issue.message}`,
+		// A rule about the component as a whole has no path
+		const errors = result.error.issues.map((issue: z.ZodIssue) =>
+			[issue.path.join('.'), issue.message].filter(Boolean).join(': '),
 		)
 		// In coerce mode the errors are still reported, with the raw props to render with
 		return this.coerce ? { valid: false, errors, props } : { valid: false, errors }

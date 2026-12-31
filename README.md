@@ -106,7 +106,7 @@ The [full comparison](https://mdocui.dev/docs/mdocui-vs-openui-json-render-and-a
 | [`@mdocui/langchain`](packages/langchain) | Stream LangChain and LangGraph output into any mdocUI renderer | Beta |
 | [`@mdocui/web-components`](packages/web-components) | `<mdoc-ui>` custom element — any framework, or none | Beta |
 | [`@mdocui/cli`](packages/cli) | Scaffold, generate system prompts, preview | Beta |
-| [`@mdocui/devtools`](packages/devtools) | `<mdoc-devtools>` panel: the parsed tree, parser state and errors while a reply streams, with replay | In development |
+| [`@mdocui/devtools`](packages/devtools) | `<mdoc-devtools>` panel: the parsed tree, parser state, errors and wrong props while a reply streams, with replay | Beta |
 
 ## Quick Start
 
@@ -135,8 +135,9 @@ const systemPrompt = generatePrompt(registry, {
 import { Renderer, useRenderer } from '@mdocui/react'
 
 function Chat() {
-  const { nodes, isStreaming, push, done } = useRenderer()
+  const { nodes, meta, isStreaming, push, done, reset } = useRenderer()
 
+  // Call reset() before each new reply; after done(), push() is ignored until you do
   // Call push(chunk) as tokens arrive from LLM
   // Call done() when stream ends
   // useRenderer batches renders to at most one per frame (~60fps) automatically
@@ -144,6 +145,7 @@ function Chat() {
   return (
     <Renderer
       nodes={nodes}
+      meta={meta} // shows a placeholder while a component is still arriving
       isStreaming={isStreaming}
       onAction={(event) => {
         if (event.type === 'send') {
@@ -186,6 +188,10 @@ onError={(event) => {
   // event.props contains the props that caused the error
 }}
 ```
+
+### 4. Find out why a reply looks wrong
+
+Add the [devtools](https://mdocui.dev/docs/devtools) panel while you develop. It shows the parsed tree, errors and wrong props, and replays a reply chunk by chunk. You can try it in the [playground](https://mdocui.dev/playground).
 
 ## Custom Components
 
@@ -244,7 +250,7 @@ const { nodes } = useRenderer({ components })
 <Renderer nodes={nodes} components={components} />
 ```
 
-Keep the list at module level so it is the same array on every render.
+Keep the list at module level, outside your React component. A list created during render is new every time, so your components remount and users lose what they typed in them.
 
 ### Override built-in components
 
@@ -448,7 +454,6 @@ Then invoke with `/mdocui` in Claude Code.
 - `@mdocui/nextjs` — App Router helpers, RSC-safe imports, route handler template
 
 **Developer tools**
-- `@mdocui/devtools` — browser panel for AST inspection, parse meta, streaming state
 - VS Code extension — syntax highlighting and autocomplete for `{% %}` tags
 
 **Milestone**

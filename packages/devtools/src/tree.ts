@@ -1,4 +1,6 @@
-import type { ASTNode } from '@mdocui/core'
+import type { ASTNode, ComponentNode } from '@mdocui/core'
+
+type Check = (node: ComponentNode) => string[]
 
 interface Row {
 	el: HTMLLIElement
@@ -17,12 +19,15 @@ export class Tree {
 	readonly el = document.createElement('ul')
 	private rows: Row[] = []
 
+	/** `check` returns what is wrong with a component's props. */
+	constructor(private check: Check) {}
+
 	update(nodes: ASTNode[]): void {
-		syncRows(this.el, this.rows, nodes)
+		syncRows(this.el, this.rows, nodes, this.check)
 	}
 }
 
-function syncRows(list: HTMLUListElement, rows: Row[], nodes: ASTNode[]): void {
+function syncRows(list: HTMLUListElement, rows: Row[], nodes: ASTNode[], check: Check): void {
 	for (const extra of rows.splice(nodes.length)) extra.el.remove()
 	nodes.forEach((node, i) => {
 		const old = rows[i]
@@ -32,7 +37,7 @@ function syncRows(list: HTMLUListElement, rows: Row[], nodes: ASTNode[]): void {
 		if (!old) list.append(row.el)
 		else if (row !== old) old.el.replaceWith(row.el)
 		rows[i] = row
-		fillRow(row, node)
+		fillRow(row, node, check)
 	})
 }
 
@@ -55,7 +60,7 @@ function createRow(node: ASTNode): Row {
 	return row
 }
 
-function fillRow(row: Row, node: ASTNode): void {
+function fillRow(row: Row, node: ASTNode, check: Check): void {
 	row.node = node
 	if (node.type === 'prose') {
 		row.label.replaceChildren(part('text', JSON.stringify(node.content)))
@@ -63,8 +68,10 @@ function fillRow(row: Row, node: ASTNode): void {
 	}
 	const props = Object.entries(node.props).map(([k, v]) => ` ${k}=${show(v)}`)
 	row.label.replaceChildren(part('name', node.name), part('props', props.join('')))
+	// Checked once closed: a code-block gets its `code` from its body, which is still arriving
 	if (node.open) row.label.append(part('open', ' open'))
-	if (row.list) syncRows(row.list, row.rows, node.children)
+	else row.label.append(...check(node).map((problem) => part('invalid', problem)))
+	if (row.list) syncRows(row.list, row.rows, node.children, check)
 }
 
 /** JSON, except that JSON has no Infinity and would show null. */

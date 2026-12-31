@@ -7,8 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-31
+
+This release adds a devtools panel for finding out why a reply looks wrong.
+
+**Do I need to change anything?** No. If you pass `verbosity: 'detailed'` to `generatePrompt()`, change it to `'default'` before 0.12.0. The prompt stays the same.
+
 ### Added
-- `@mdocui/devtools`, in development and not on npm yet: a `<mdoc-devtools>` panel that shows the parsed tree, parser state and errors while a reply streams, and replays a finished reply chunk by chunk. Thanks to @Shanvit7, whose replay work for the CLI preview (#32) this builds on.
+- `@mdocui/devtools`: a `<mdoc-devtools>` panel that floats over your page. It shows the parsed tree, parser state and errors while a reply streams, and wrong props beside the component they belong to. It can also replay a finished reply chunk by chunk, and sit in any corner of the page. Thanks to @Shanvit7, whose replay work for the CLI preview (#32) this builds on.
+
+### Deprecated
+- `verbosity: 'detailed'` in `generatePrompt()`. It has always given the same prompt as `'default'`, and will be removed in 0.12.0.
+
+### Fixed
+- An invalid props message about several props at once, such as `minLength must be <= maxLength`, no longer starts with a stray `: `.
 
 ## [0.10.1] - 2026-12-29
 
@@ -215,7 +227,8 @@ This release handles the small mistakes AI models make when they write component
 ### Added
 - Initial release of **`@mdocui/core`** (streaming Markdoc parser, component registry, prompt generator) and **`@mdocui/react`** (React renderer with built-in components).
 
-[Unreleased]: https://github.com/mdocui/mdocui/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/mdocui/mdocui/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/mdocui/mdocui/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/mdocui/mdocui/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/mdocui/mdocui/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/mdocui/mdocui/compare/v0.9.1...v0.9.2

@@ -1,8 +1,7 @@
 {
 	"name": "@mdocui/devtools",
-	"version": "0.10.1",
-	"private": true,
-	"description": "Devtools for mdocUI: a browser panel that shows the parsed tree, parser state and errors while an AI reply streams",
+	"version": "0.11.0",
+	"description": "Devtools for mdocUI: a browser panel that shows the parsed tree, parser state, errors and wrong props while an AI reply streams, with replay",
 	"type": "module",
 	"main": "./dist/index.cjs",
 	"module": "./dist/index.js",

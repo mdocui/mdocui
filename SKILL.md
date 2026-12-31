@@ -11,6 +11,7 @@ mdocUI is a generative UI library for LLMs. It uses Markdoc `{% %}` tag syntax i
 - `@mdocui/core`: streaming parser, component registry, prompt generator
 - `@mdocui/react`: React renderer, 24 theme-neutral components
 - `@mdocui/web-components`: `<mdoc-ui>` custom element for any framework, or none
+- `@mdocui/devtools`: `<mdoc-devtools>` panel to inspect and replay a streamed reply
 - `@mdocui/ai-sdk`: `<MdocMessage>` for AI SDK `useChat` messages
 - `@mdocui/ag-ui`: stream AG-UI agent runs into a renderer
 - `@mdocui/langchain`: stream LangChain and LangGraph output into a renderer
@@ -53,7 +54,7 @@ const systemPrompt = generatePrompt(registry, {
   groups: defaultGroups,                          // component organization
   additionalRules: ['Use charts for data'],       // domain-specific guidance
   examples: ['{% chart type="bar" ... /%}'],      // expected output format
-  verbosity: 'default',                           // 'minimal' | 'default' | 'detailed'
+  verbosity: 'default',                           // 'minimal' | 'default'
 })
 // Pass systemPrompt as the system message to your LLM
 ```
@@ -64,7 +65,7 @@ The prompt merges two layers:
 - **Library layer** (auto): tag syntax, component signatures, composition rules
 - **App layer** (yours): preamble, rules, examples, groups
 
-The `verbosity` option controls prompt size: `minimal` (compact, tag names only), `default` (signatures + basic rules), `detailed` (full descriptions + examples).
+The `verbosity` option controls prompt size: `minimal` (component signatures only) or `default` (syntax rules, descriptions and examples).
 
 ### 3. Render with React
 
@@ -276,6 +277,8 @@ onError={(event) => {
   // On first-render failures, a simple error message is shown instead.
 }}
 ```
+
+To see parse errors and wrong props in the page during development, add the `<mdoc-devtools>` panel from `@mdocui/devtools`: https://mdocui.dev/docs/devtools.md
 
 ## Streaming API Route (Next.js)
 

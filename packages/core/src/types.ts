@@ -51,6 +51,7 @@ export interface PromptOptions {
 	additionalRules?: string[]
 	examples?: string[]
 	groups?: ComponentGroup[]
+	/** 'detailed' is deprecated and will be removed in 0.12.0: it gives the same prompt as 'default'. */
 	verbosity?: 'minimal' | 'default' | 'detailed'
 }
 

@@ -1,6 +1,6 @@
 {
 	"name": "@mdocui/web-components",
-	"version": "0.10.1",
+	"version": "0.11.0",
 	"description": "Open-source generative UI for any framework: a custom element that renders charts, forms and cards in streamed AI chat replies",
 	"type": "module",
 	"main": "./dist/index.cjs",

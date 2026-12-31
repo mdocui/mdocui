@@ -1,6 +1,6 @@
 {
 	"name": "@mdocui/cli",
-	"version": "0.10.1",
+	"version": "0.11.0",
 	"description": "CLI for mdocUI, the open-source generative UI library: scaffold a project, generate system prompts, preview output",
 	"type": "module",
 	"bin": {
