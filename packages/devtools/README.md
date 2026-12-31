@@ -1,6 +1,6 @@
 # @mdocui/devtools
 
-A browser panel for looking inside a streamed reply. It shows the parsed tree, what the parser is reading, and any parse errors.
+A browser panel for looking inside a streamed reply. It shows the parsed tree, what the parser is reading, and any parse errors, and it can replay a reply chunk by chunk.
 
 Part of the [mdocui](https://github.com/mdocui/mdocui) monorepo.
 
@@ -66,6 +66,21 @@ Status streaming  Nodes 1  Open card  Reading stat  Buffered 18  Errors 0
 | Errors | Unknown, unclosed or mismatched tags, listed below the fields |
 
 Rows you collapse stay collapsed while the reply streams.
+
+## Replay
+
+Some problems only show partway through a stream. When a reply has ended, use the controls at the top of the panel to go through it again:
+
+| Control | What it does |
+|---|---|
+| Replay | What to play: the reply, or one of two samples. "Split delimiters" steps through tags cut in the middle, "Open body" ends without a closing tag |
+| Play / Pause | Adds a chunk every 60 ms |
+| Step | Adds one chunk |
+| Restart | Goes back to the start |
+| Chunk size | Characters in each chunk: 1, 2, 4, 8 or 16 |
+| Slider | Jumps to any position, forward or back |
+
+Replay happens in the panel only: your renderer keeps showing the finished reply. The controls are locked while a reply is arriving, so call `done()` when a reply is stopped early too. A new reply replaces the replay. If you use `push()`, call `reset()` before each new reply.
 
 ## API
 
