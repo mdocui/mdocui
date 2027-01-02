@@ -113,6 +113,9 @@ function fillBlocks(wrapper: HTMLElement, blocks: ProseBlock[]): void {
 				break
 			case 'table': {
 				const scroll = document.createElement('div')
+				scroll.tabIndex = 0
+				scroll.setAttribute('role', 'group')
+				scroll.setAttribute('aria-label', 'Table')
 				scroll.style.margin = '0.25em 0'
 				scroll.style.overflowX = 'auto'
 				const cells = (cell: string) => parseInline(cell).map(inlineNode)

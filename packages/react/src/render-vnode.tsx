@@ -1,8 +1,12 @@
 import { isVElement, SLOT, type VNode } from '@mdocui/core'
 import { createElement, type ReactNode } from 'react'
 
-// React spells two HTML attributes differently.
-const ATTR_ALIAS: Record<string, string> = { class: 'className', for: 'htmlFor' }
+// React spells these HTML attributes differently.
+const ATTR_ALIAS: Record<string, string> = {
+	class: 'className',
+	for: 'htmlFor',
+	tabindex: 'tabIndex',
+}
 
 /**
  * Render a shared component description as React elements.

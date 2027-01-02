@@ -202,9 +202,9 @@ interface ComponentErrorEvent {
 ### Interactive
 - `button`: action button (action, label, variant, disabled); disables after click
 - `button-group`: button row (direction); children: button only
-- `input`: text field (name, label, placeholder, type: text|email|password|number|url|date, required, minLength, maxLength, pattern, min, max, step)
-- `textarea`: multi-line input (name, label, placeholder, rows, required, minLength, maxLength)
-- `select`: dropdown (name, label, options, placeholder, required)
+- `input`: text field (name, label, placeholder, type: text|email|password|number|url|tel|date, value, required, minLength, maxLength, pattern, min, max, step)
+- `textarea`: multi-line input (name, label, placeholder, rows, value, required, minLength, maxLength)
+- `select`: dropdown (name, label, options, value, placeholder, required)
 - `checkbox`: tick box (name, label, checked, required)
 - `toggle`: switch (name, label, checked)
 - `form`: form container (name, action); children: input, textarea, select, checkbox, toggle, button

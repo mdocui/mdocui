@@ -126,7 +126,13 @@ function renderBlocks(blocks: ProseBlock[], keyPrefix: string): React.ReactNode[
 			case 'table':
 				return createElement(
 					'div',
-					{ key: blockKey, style: { margin: '0.25em 0', overflowX: 'auto' } },
+					{
+						key: blockKey,
+						tabIndex: 0,
+						role: 'group',
+						'aria-label': 'Table',
+						style: { margin: '0.25em 0', overflowX: 'auto' },
+					},
 					renderVNode(table({ props: { ...block } }), null, blockKey, (cell, key) =>
 						renderInline(parseInline(cell), key),
 					),

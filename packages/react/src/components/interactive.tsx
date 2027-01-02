@@ -1,5 +1,5 @@
 import type { ActionEvent } from '@mdocui/core'
-import { buttonEvent, buttonGroup as buttonGroupSpec } from '@mdocui/core'
+import { buttonEvent, buttonGroup as buttonGroupSpec, inputStep } from '@mdocui/core'
 import { createContext, use, useId, useState } from 'react'
 import type { ComponentProps } from '../context'
 import { renderVNode } from '../render-vnode'
@@ -63,13 +63,14 @@ export function Input({ props, className }: ComponentProps) {
 	const label = props.label as string | undefined
 	const placeholder = (props.placeholder as string) ?? ''
 	const type = (props.type as string) ?? 'text'
+	const value = props.value as string | number | undefined
 	const required = (props.required as boolean) ?? false
 	const minLength = props.minLength as number | undefined
 	const maxLength = props.maxLength as number | undefined
 	const pattern = props.pattern as string | undefined
 	const min = props.min as number | string | undefined
 	const max = props.max as number | string | undefined
-	const step = props.step as number | undefined
+	const step = inputStep(props)
 	const uid = useId()
 	const id = `mdocui-${name}-${uid}`
 	const themed = !!className
@@ -89,6 +90,7 @@ export function Input({ props, className }: ComponentProps) {
 				id={id}
 				name={name}
 				type={type}
+				defaultValue={value}
 				placeholder={placeholder}
 				required={required}
 				aria-required={required || undefined}
@@ -123,6 +125,7 @@ export function Textarea({ props, className }: ComponentProps) {
 	const label = props.label as string | undefined
 	const placeholder = (props.placeholder as string) ?? ''
 	const rows = (props.rows as number) ?? 3
+	const value = props.value as string | number | undefined
 	const required = (props.required as boolean) ?? false
 	const minLength = props.minLength as number | undefined
 	const maxLength = props.maxLength as number | undefined
@@ -144,6 +147,7 @@ export function Textarea({ props, className }: ComponentProps) {
 			<textarea
 				id={id}
 				name={name}
+				defaultValue={value}
 				placeholder={placeholder}
 				rows={rows}
 				required={required}
@@ -218,6 +222,7 @@ export function Select({ props, className, onAction, isStreaming }: ComponentPro
 	const name = props.name as string
 	const label = props.label as string | undefined
 	const options = Array.isArray(props.options) ? props.options : []
+	const value = props.value as string | number | undefined
 	const placeholder = props.placeholder as string | undefined
 	const required = (props.required as boolean) ?? false
 	const uid = useId()
@@ -248,6 +253,7 @@ export function Select({ props, className, onAction, isStreaming }: ComponentPro
 			<select
 				id={id}
 				name={name}
+				defaultValue={value}
 				required={required}
 				aria-required={required || undefined}
 				aria-label={label ? undefined : name}
@@ -351,43 +357,23 @@ export function Form({ props, className, children, onAction, isStreaming }: Comp
 		setSubmitted(true)
 	}
 
-	if (submitted) {
-		// inert, not just pointer-events: without it the submitted fields stay
-		// tab-focusable while aria-hidden keeps them from assistive tech.
-		// Passed as a string so it works across the React >=18 peer range.
-		return (
-			<div
-				className={className}
-				data-mdocui-form
-				data-name={formName}
-				data-submitted
-				aria-hidden="true"
-				inert
-				style={
-					themed
-						? { opacity: 0.5, pointerEvents: 'none' }
-						: {
-								display: 'flex',
-								flexDirection: 'column',
-								gap: '12px',
-								opacity: 0.5,
-								pointerEvents: 'none',
-							}
-				}
-			>
-				{children}
-			</div>
-		)
-	}
-
+	// The same element before and after, so the fields keep what was sent.
+	// inert, not just pointer-events: without it the submitted fields stay
+	// tab-focusable while aria-hidden keeps them from assistive tech.
 	return (
 		<form
 			className={className}
 			data-mdocui-form
 			data-name={formName}
-			aria-label={`${formName} form`}
+			data-submitted={submitted || undefined}
+			aria-label={submitted ? undefined : `${formName} form`}
+			aria-hidden={submitted || undefined}
+			inert={submitted}
 			onSubmit={handleSubmit}
-			style={themed ? undefined : { display: 'flex', flexDirection: 'column', gap: '12px' }}
+			style={{
+				...(!themed && { display: 'flex', flexDirection: 'column', gap: '12px' }),
+				...(submitted && { opacity: 0.5, pointerEvents: 'none' }),
+			}}
 		>
 			<InFormContext value={true}>{children}</InFormContext>
 		</form>

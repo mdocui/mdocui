@@ -1,4 +1,4 @@
-import { type ActionEvent, buttonEvent } from '@mdocui/core'
+import { type ActionEvent, buttonEvent, inputStep } from '@mdocui/core'
 import { append } from './dom'
 
 export interface InteractiveArgs {
@@ -19,6 +19,8 @@ export function markStreamDisabled(el: HTMLInputElement | HTMLSelectElement): vo
 }
 
 const RELEASE_EVENT = 'mdocui:release'
+/** Tells tabs that its panels changed while a reply streams. */
+export const PANELS_EVENT = 'mdocui:panels'
 
 /**
  * Undo the above. Controls disabled for other reasons stay disabled. A control
@@ -168,9 +170,10 @@ export function input({ props, className, uid }: InteractiveArgs): HTMLElement {
 		['min', 'min'],
 		['max', 'max'],
 		['step', 'step'],
+		['value', 'value'],
 	] as const) {
-		const value = props[key]
-		if (value !== undefined) el.setAttribute(attr, String(value))
+		const value = key === 'step' ? inputStep(props) : props[key]
+		if (value != null) el.setAttribute(attr, String(value))
 	}
 	if (!className) {
 		el.style.width = '100%'
@@ -201,6 +204,7 @@ export function textarea({ props, className, uid }: InteractiveArgs): HTMLElemen
 	el.name = name
 	el.placeholder = (props.placeholder as string) ?? ''
 	el.rows = (props.rows as number) ?? 3
+	if (props.value != null) el.defaultValue = String(props.value)
 	const required = (props.required as boolean) ?? false
 	if (required) {
 		el.required = true
@@ -239,7 +243,7 @@ export function toggle({ props, className, isStreaming, emit }: InteractiveArgs)
 	el.type = 'checkbox'
 	el.setAttribute('role', 'switch')
 	el.name = name
-	el.checked = (props.checked as boolean) ?? false
+	el.defaultChecked = (props.checked as boolean) ?? false
 	el.setAttribute('aria-checked', String(el.checked))
 	if (isStreaming()) markStreamDisabled(el)
 
@@ -276,7 +280,7 @@ export function checkbox({ props, className, isStreaming, emit }: InteractiveArg
 	const el = document.createElement('input')
 	el.type = 'checkbox'
 	el.name = name
-	el.checked = (props.checked as boolean) ?? false
+	el.defaultChecked = (props.checked as boolean) ?? false
 	const required = (props.required as boolean) ?? false
 	if (required) {
 		el.required = true
@@ -340,6 +344,7 @@ export function select({ props, className, isStreaming, emit, uid }: Interactive
 	for (const value of options) {
 		const opt = document.createElement('option')
 		opt.value = String(value)
+		opt.defaultSelected = props.value != null && String(value) === String(props.value)
 		opt.appendChild(document.createTextNode(String(value)))
 		el.appendChild(opt)
 	}
@@ -405,7 +410,7 @@ export function form({ props, className, isStreaming, emit, slot }: InteractiveA
 	return el
 }
 
-export function tabs({ props, className, slot, uid }: InteractiveArgs): HTMLElement {
+export function tabs({ props, className, isStreaming, slot, uid }: InteractiveArgs): HTMLElement {
 	const labels = Array.isArray(props.labels) ? (props.labels as string[]) : []
 	const panels = (Array.isArray(slot) ? slot : slot ? [slot] : []) as Node[]
 	const tabsId = `mdocui-tabs-${uid()}`
@@ -461,9 +466,14 @@ export function tabs({ props, className, slot, uid }: InteractiveArgs): HTMLElem
 		})
 		panel.id = `${tabsId}-panel-${index}`
 		panel.setAttribute('aria-labelledby', `${tabsId}-tab-${index}`)
-		while (panel.firstChild) panel.removeChild(panel.firstChild)
 		const content = panels[index] ?? panels[0]
-		if (content) panel.appendChild(content)
+		// Moving a panel that is already shown would take the focus out of it
+		if (content && content === panel.firstChild) return
+		while (panel.firstChild) panel.removeChild(panel.firstChild)
+		if (!content) return
+		panel.appendChild(content)
+		// A hidden panel is out of the page when the stream ends
+		if (!isStreaming()) releaseStreamDisabled(panel)
 	}
 
 	tablist.addEventListener('keydown', (e) => {
@@ -478,6 +488,7 @@ export function tabs({ props, className, slot, uid }: InteractiveArgs): HTMLElem
 		buttons[next]?.focus()
 	})
 
+	root.addEventListener(PANELS_EVENT, () => show(active))
 	root.appendChild(tablist)
 	root.appendChild(panel)
 	show(active)

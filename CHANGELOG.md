@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2027-01-02
+
+### Added
+
+- `input`, `textarea` and `select` take a starting `value`.
+- `input` accepts `type="tel"`.
+- Code blocks and markdown tables can be scrolled with the keyboard.
+
+### Fixed
+
+- A tag that ends in `>` or `}` instead of `%}` no longer hides the field or component after it.
+- React: a submitted form keeps showing what was sent.
+- Web components: typed text, focus and the open tab are kept while a reply arrives.
+- Web components: custom components that return a fragment or nothing render correctly.
+- A list inside quotes, such as `options='["S", "M"]'`, is read as a list.
+- Number fields with a decimal `min` accept any number.
+
 ## [0.12.0] - 2026-12-31
 
 This release shows more of the markdown AI models write, and tells you when something is set up wrong.

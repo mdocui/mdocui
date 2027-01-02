@@ -9,6 +9,8 @@ const flag = () =>
 const BOUND_ERROR = 'Invalid input: expected a number, or a date like 2027-01-31'
 // Not z.coerce.number(), which reads "" and false as 0
 const numeric = z.preprocess((v) => (typeof v === 'string' && v.trim() ? Number(v) : v), z.number())
+/** What a field holds before anyone edits it. Models write null for "empty". */
+const initial = () => z.coerce.string().nullish()
 const bound = () => z.union([numeric, z.iso.date(BOUND_ERROR)], { error: BOUND_ERROR })
 
 /** Case-insensitive enum — LLMs often output "Up" instead of "up". */
@@ -122,9 +124,10 @@ export const input = defineComponent({
 			name: z.string().describe('Field name for form state'),
 			label: z.string().optional().describe('Input label'),
 			placeholder: z.string().optional().describe('Placeholder text'),
-			type: ciEnum(['text', 'email', 'password', 'number', 'url', 'date'])
+			type: ciEnum(['text', 'email', 'password', 'number', 'url', 'tel', 'date'])
 				.optional()
 				.describe('Input type'),
+			value: initial().describe('Starting value, date as YYYY-MM-DD'),
 			required: flag().optional().describe('Whether field is required'),
 			minLength: z.coerce.number().int().positive().optional().describe('Minimum character length'),
 			maxLength: z.coerce.number().int().positive().optional().describe('Maximum character length'),
@@ -147,6 +150,7 @@ export const select = defineComponent({
 		name: z.string().describe('Field name for form state'),
 		label: z.string().optional().describe('Select label'),
 		options: z.array(z.coerce.string()).describe('List of option values'),
+		value: initial().describe('Option selected at the start'),
 		placeholder: z.string().optional().describe('Placeholder text'),
 		required: flag().optional().describe('Whether selection is required'),
 	}),
@@ -174,6 +178,7 @@ export const textarea = defineComponent({
 			label: z.string().optional().describe('Textarea label'),
 			placeholder: z.string().optional().describe('Placeholder text'),
 			rows: z.coerce.number().optional().describe('Number of visible rows'),
+			value: initial().describe('Starting text'),
 			required: flag().optional().describe('Whether field is required'),
 			minLength: z.coerce.number().int().positive().optional().describe('Minimum character length'),
 			maxLength: z.coerce.number().int().positive().optional().describe('Maximum character length'),

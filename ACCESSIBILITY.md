@@ -6,7 +6,7 @@ This page covers the built-in components in `@mdocui/react` and `@mdocui/web-com
 
 ## Priorities
 
-- **Keyboard:** everything you can click, you can also reach and use with the keyboard. `tabs` supports the arrow keys, Home and End, and `accordion` is a native `<details>`. A submitted form leaves the tab order.
+- **Keyboard:** everything you can click, you can also reach and use with the keyboard. `tabs` supports the arrow keys, Home and End, and `accordion` is a native `<details>`. A submitted form leaves the tab order. Code blocks and markdown tables can be reached with Tab, so the arrow keys scroll them.
 - **Screen readers:** form fields keep their own label, even when the same field name appears twice in a reply. A `chart` gives its data as text, with a summary for more than 12 points.
 - **Streaming:** what you type, and where you are on the page, should survive while the rest of a reply arrives. Buttons that send actions are disabled until the reply is finished.
 
@@ -52,7 +52,8 @@ If you use one that we haven't checked, we'd like to hear how it goes, good or b
 ## Known limitations
 
 - **New content is not announced.** A screen reader doesn't read a reply out as it arrives. Until this is built in, you can put the reply in your own [live region](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Guides/Live_regions).
-- **Wide code blocks and tables can be out of reach.** They scroll sideways, and some browsers don't let you do that with the keyboard.
+- **Custom containers in web components are rebuilt** while their content is arriving, so a form inside one loses what you type. The built-in ones keep it.
+- **Charts with many bars scroll sideways**, and Safari doesn't do that with the keyboard. The values are in the chart's text description.
 - **Bar chart labels are faint** in light mode. The same values are in the chart's text description.
 - **Links are hard to read on a dark page** that doesn't set its own link color. Set one in your CSS, or use `color-scheme: dark`.
 - **Forms in web components have no name** for screen readers. Their fields do have labels.
