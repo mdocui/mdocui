@@ -65,6 +65,14 @@ describe('rendering', () => {
 		expect(label).toContain('Feb 2')
 	})
 
+	it('draws a line chart as SVG', () => {
+		const el = create()
+		el.markup = '{% chart type="line" labels=["Jan","Feb"] values=[1,2] /%}'
+		const line = el.querySelector('[data-mdocui-chart-line] polyline')
+		expect(line?.namespaceURI).toBe('http://www.w3.org/2000/svg')
+		expect(line?.getAttribute('points')).toBe('50,50 100,25')
+	})
+
 	it('never turns markup in prose into elements', () => {
 		const el = create()
 		el.markup = 'a <img src=x onerror=alert(1)> b'

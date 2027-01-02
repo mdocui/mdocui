@@ -33,12 +33,71 @@ export function describeChart(
 	return `${prefix}${type} chart, ${count}: ${pairs.join(', ')}`
 }
 
+// One column's part of a line chart: its point, and the line halfway to each neighbour.
+function linePoint(values: number[], i: number, min: number, max: number): VElement {
+	const style = { flex: '1 0 0px', position: 'relative' }
+	const top = (v: number) =>
+		Number.isFinite(v) ? 100 - ((v - min) / (max - min)) * 100 : undefined
+	const y = top(values[i])
+	if (y === undefined) return h('div', { style })
+
+	const before = top(values[i - 1])
+	const after = top(values[i + 1])
+	const points = [`50,${y}`]
+	if (before !== undefined) points.unshift(`0,${(before + y) / 2}`)
+	if (after !== undefined) points.push(`100,${(y + after) / 2}`)
+
+	return h(
+		'div',
+		{ style },
+		h(
+			'svg',
+			{
+				'data-mdocui-chart-line': true,
+				viewBox: '0 0 100 100',
+				preserveAspectRatio: 'none',
+				style: {
+					position: 'absolute',
+					inset: 0,
+					width: '100%',
+					height: '100%',
+					overflow: 'visible',
+				},
+			},
+			h('polyline', {
+				points: points.join(' '),
+				style: {
+					fill: 'none',
+					stroke: 'currentColor',
+					strokeWidth: 2,
+					strokeLinecap: 'round',
+					vectorEffect: 'non-scaling-stroke',
+				},
+			}),
+		),
+		h('div', {
+			'data-mdocui-chart-point': true,
+			style: {
+				position: 'absolute',
+				left: '50%',
+				top: `${y}%`,
+				width: '6px',
+				height: '6px',
+				borderRadius: '50%',
+				background: 'currentColor',
+				transform: 'translate(-50%, -50%)',
+			},
+		}),
+	)
+}
+
 export function chart({ props, className }: PureArgs): VElement {
 	const type = props.type as string
 	const labels = Array.isArray(props.labels) ? props.labels : []
 	const values = Array.isArray(props.values) ? (props.values as number[]).map(Number) : []
 	const title = props.title as string | undefined
 	const max = values.reduce((a, b) => (Number.isFinite(b) ? Math.max(a, b) : a), 0) || 1
+	const min = values.reduce((a, b) => (Number.isFinite(b) ? Math.min(a, b) : a), 0)
 	const themed = !!className
 
 	const titleNode: VNode = title
@@ -51,6 +110,66 @@ export function chart({ props, className }: PureArgs): VElement {
 				title,
 			)
 		: null
+
+	const columns = values.map((val, i) =>
+		h(
+			'div',
+			{
+				'data-mdocui-chart-col': true,
+				style: {
+					flex: 1,
+					textAlign: 'center',
+					display: 'flex',
+					flexDirection: 'column',
+					justifyContent: 'flex-end',
+					height: '100%',
+				},
+			},
+			h(
+				'div',
+				{
+					'data-mdocui-chart-value': true,
+					style: styleUnless(className, {
+						fontSize: '11px',
+						opacity: 0.6,
+						marginBottom: '4px',
+						padding: type === 'line' ? '0 3px' : undefined,
+					}),
+				},
+				Number.isFinite(val) ? val : '–',
+			),
+			type === 'line'
+				? linePoint(values, i, min, max)
+				: h('div', {
+						'data-mdocui-chart-bar': true,
+						style: {
+							// grow into a share of the height the value and label leave
+							flex: `${Number.isFinite(val) ? Math.max(val / max, 0.04) : 0.04} 0 0px`,
+							background: 'currentColor',
+							...(themed ? {} : { borderRadius: '4px 4px 0 0', minHeight: '4px' }),
+						},
+					}),
+			h(
+				'div',
+				{
+					'data-mdocui-chart-label': true,
+					style: styleUnless(className, {
+						fontSize: '11px',
+						marginTop: '6px',
+						opacity: 0.5,
+						// one line each, so every bar starts at the same height;
+						// zero width keeps a long label from widening its column
+						width: 0,
+						minWidth: '100%',
+						whiteSpace: 'nowrap',
+						overflow: 'hidden',
+						textOverflow: 'ellipsis',
+					}),
+				},
+				String(labels[i] ?? '') || '\u00a0',
+			),
+		),
+	)
 
 	const bars: VNode =
 		type === 'bar' || type === 'line'
@@ -67,62 +186,25 @@ export function chart({ props, className }: PureArgs): VElement {
 							overflowX: themed ? undefined : 'auto',
 						},
 					},
-					...values.map((val, i) =>
-						h(
-							'div',
-							{
-								'data-mdocui-chart-col': true,
-								style: {
-									flex: 1,
-									textAlign: 'center',
-									display: 'flex',
-									flexDirection: 'column',
-									justifyContent: 'flex-end',
-									height: '100%',
-								},
-							},
-							h(
-								'div',
-								{
-									'data-mdocui-chart-value': true,
-									style: styleUnless(className, {
-										fontSize: '11px',
-										opacity: 0.6,
-										marginBottom: '4px',
-									}),
-								},
-								Number.isFinite(val) ? val : '–',
-							),
-							h('div', {
-								'data-mdocui-chart-bar': true,
-								style: {
-									// grow into a share of the height the value and label leave
-									flex: `${Number.isFinite(val) ? Math.max(val / max, 0.04) : 0.04} 0 0px`,
-									background: 'currentColor',
-									...(themed ? {} : { borderRadius: '4px 4px 0 0', minHeight: '4px' }),
-								},
-							}),
-							h(
-								'div',
-								{
-									'data-mdocui-chart-label': true,
-									style: styleUnless(className, {
-										fontSize: '11px',
-										marginTop: '6px',
-										opacity: 0.5,
-										// one line each, so every bar starts at the same height;
-										// zero width keeps a long label from widening its column
-										width: 0,
-										minWidth: '100%',
-										whiteSpace: 'nowrap',
-										overflow: 'hidden',
-										textOverflow: 'ellipsis',
-									}),
-								},
-								String(labels[i] ?? '') || '\u00a0',
-							),
-						),
-					),
+					...(type === 'line'
+						? [
+								// As wide as the widest column needs, all equal, so the line is straight between points
+								h(
+									'div',
+									{
+										style: {
+											display: 'grid',
+											gridAutoFlow: 'column',
+											gridAutoColumns: '1fr',
+											flex: 'none',
+											minWidth: '100%',
+											height: '100%',
+										},
+									},
+									...columns,
+								),
+							]
+						: columns),
 				)
 			: null
 

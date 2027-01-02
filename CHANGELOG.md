@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `{% chart type="line" %}` draws a line. It used to draw bars. To color it, style `[data-mdocui-chart-line]` and `[data-mdocui-chart-point]`.
+
 ## [0.13.0] - 2027-01-02
 
 ### Added

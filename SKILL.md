@@ -120,6 +120,7 @@ Or override via CSS targeting `data-mdocui-*` attributes:
 
 ```css
 [data-mdocui-chart-bar] { background: #3b82f6 !important; }
+[data-mdocui-chart-line], [data-mdocui-chart-point] { color: #3b82f6; }
 [data-mdocui-button] { background: #0f172a; color: white; }
 ```
 

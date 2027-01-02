@@ -77,3 +77,31 @@ describe('chart labels', () => {
 		expect(parts('label', props, 'my-chart')[0].attrs.style).toBeUndefined()
 	})
 })
+
+describe('line charts', () => {
+	const lines = (values: unknown[], className?: string) =>
+		parts('line', { type: 'line', values }, className).map(
+			(svg) => (svg.children[0] as VElement).attrs.points,
+		)
+
+	it.each([undefined, 'my-chart'])('draw one joined line, not bars (class: %s)', (className) => {
+		expect(lines([50, 100, 0], className)).toEqual([
+			'50,50 100,25',
+			'0,25 50,0 100,50',
+			'0,50 50,100',
+		])
+		expect(parts('bar', { type: 'line', values: [50, 100] }, className)).toEqual([])
+	})
+
+	it('go below zero', () => {
+		expect(lines([-50, 50])).toEqual(['50,100 100,50', '0,50 50,0'])
+	})
+
+	it('leave a gap where a value is not a number', () => {
+		expect(lines([100, 'n/a', 100])).toEqual(['50,0', '50,0'])
+	})
+
+	it('show a point for a single value', () => {
+		expect(parts('point', { type: 'line', values: [5] })).toHaveLength(1)
+	})
+})
