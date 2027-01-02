@@ -3,7 +3,12 @@ import { isVElement, SLOT, type VNode } from '@mdocui/core'
 // Attribute names that must be set as properties, not attributes.
 const BOOLEAN_PROPS = new Set(['disabled', 'checked', 'required', 'open', 'selected'])
 
-function applyStyle(el: HTMLElement, style: Record<string, string | number | undefined>): void {
+const SVG_TAGS = new Set(['svg', 'polyline'])
+
+function applyStyle(
+	el: HTMLElement | SVGElement,
+	style: Record<string, string | number | undefined>,
+): void {
 	for (const [prop, value] of Object.entries(style)) {
 		if (value === undefined) continue
 		;(el.style as unknown as Record<string, string>)[prop] = String(value)
@@ -29,7 +34,9 @@ export function renderVNode(
 	}
 	if (!isVElement(node)) return null
 
-	const el = document.createElement(node.tag)
+	const el = SVG_TAGS.has(node.tag)
+		? (document.createElementNS('http://www.w3.org/2000/svg', node.tag) as SVGElement)
+		: document.createElement(node.tag)
 
 	for (const [name, value] of Object.entries(node.attrs)) {
 		if (value === undefined) continue
